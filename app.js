@@ -151,9 +151,9 @@ function draw(){
     const free=([a,c])=>{const t=c-13,m=c+5,e=a+w;if(a<0||e>W||t<0||m>H-18||a<head+6&&t<h0+4&&m>h0-12)return false;
       for(let k=0;k<=end;k++){const p=k?x(k-.5):0,q=k<end?x(k+.5):x(end)+6,Y=y(v[k]),Q=k?y(v[k-1]):Y;if(Y>t&&Y<m&&p<e&&q>a||p>a&&p<e&&Math.max(Y,Q)>t&&Math.min(Y,Q)<m)return false}return true};
     const at=[[r,A+14],[l,A+14],[r-9,A-9],[W-w,A-9],[r,B-9],[l,B-9],[l,B],[W-w,A+20]].find(free)||[r+w>W?Math.max(0,W-w):r,A+14];b.setAttribute('x',at[0]);b.setAttribute('y',at[1])}
-  // 한푼이: 오늘 쓸 수 있는 돈을 넘겼거나 남은 돈이 마이너스면 화내고, 기록이 없으면 잔다
+  // 한푼이: 이번 달은 오늘 쓴 돈만 본다. 한 푼도 안 썼으면 마이너스여도 웃고, 쓸 수 있는 돈을 넘겨 썼으면 화낸다. 다른 달은 마이너스면 화내고, 기록이 없으면 잔다
   const outs=list.filter(e=>!e.income),spent=add(outs.filter(e=>e.date===t)),left=no(until(month))-no(t)+1;
-  HanpunCat.show({on:cat,W,floors:[z,H-20],key:month,out:add(outs),mood:!list.length?'nap':L.bal<0||month===cur&&spent*left>L.bal+spent?'mad':'joy',busy:(tall,at)=>{
+  HanpunCat.show({on:cat,W,floors:[z,H-20],key:month,out:add(outs),mood:!list.length?'nap':(month===cur?spent>0&&spent*left>L.bal+spent:L.bal<0)?'mad':'joy',busy:(tall,at)=>{
     const o=[],top=at-tall,low=at-1.5,g=s.getBoundingClientRect(),avoid=r=>{if(r.width&&r.bottom-g.top>top&&r.top-g.top<at)o.push([r.left-g.left-4,r.right-g.left+4])};
     for(let d=0;d<=end;d++){const l=d?x(d-.5):0,Y=y(v[d]),Q=d?y(v[d-1]):Y;if(Y>top&&Y<low)o.push([l,d<end?x(d+.5):x(end)+7]);if(Math.max(Y,Q)>top&&Math.min(Y,Q)<low)o.push([l-2,l+2])}
     s.querySelectorAll('text').forEach(e=>avoid(e.getBoundingClientRect()));
@@ -390,7 +390,7 @@ $('gear').onclick=()=>openSet();$('toBk').onclick=()=>openSet('bkBox');$('setX')
 
 // ---- 문제 알리기: 누를 때만 구글 폼을 연다 ----
 // BUG에는 폼의 "미리 채워진 링크"를 넣는다. 쓰는 환경 칸에 ENV라고 적어서 만든 링크여야 한다. NAME은 올릴 때마다 리비전 노트와 같게 고친다
-const NAME='v0.8.1',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
+const NAME='v0.9',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
 // 버전과 기기 종류만 담는다. 아이디, 기록, 금액은 넣지 않는다
 function env(){
   const u=navigator.userAgent,has=(r,n)=>r.test(u)&&n;
@@ -585,9 +585,9 @@ if(db){
   navigator.storage?.persist?.().catch(()=>{});
 }
 }
-try{
-  let s=null;try{s=sessionStorage.getItem('hanpun:go');sessionStorage.removeItem('hanpun:go')}catch{}
-  if(s!==null&&HanpunStore.list().some(x=>x.slot===+s))start(+s);else gate();
-}catch(e){console.error(e);say('이 브라우저에서는 기록을 저장할 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요.')}
+{
+  const run=f=>{try{f()}catch(e){console.error(e);say('이 브라우저에서는 기록을 저장할 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요.')}};let s=null;try{s=sessionStorage.getItem('hanpun:go');sessionStorage.removeItem('hanpun:go')}catch{}
+  run(()=>s!==null&&HanpunStore.list().some(x=>x.slot===+s)?start(+s):HanpunHi(()=>run(gate)));
+}
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(e=>console.error(e));
 }
