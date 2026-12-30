@@ -376,7 +376,7 @@ $('gear').onclick=()=>openSet();$('toBk').onclick=()=>openSet('bkBox');$('setX')
 
 // ---- 문제 알리기: 누를 때만 구글 폼을 연다 ----
 // BUG에는 폼의 "미리 채워진 링크"를 넣는다. 쓰는 환경 칸에 ENV라고 적어서 만든 링크여야 한다. NAME은 올릴 때마다 리비전 노트와 같게 고친다
-const NAME='v0.7.1',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
+const NAME='v0.7.2',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
 // 버전과 기기 종류만 담는다. 아이디, 기록, 금액은 넣지 않는다
 function env(){
   const u=navigator.userAgent,has=(r,n)=>r.test(u)&&n;
