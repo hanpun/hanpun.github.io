@@ -245,29 +245,21 @@ $('gGo').onclick=()=>at<steps.length-1?step(at+1):endTour();
 $('gNo').onclick=endTour;
 $('guide').onclose=()=>{if(!$('guide').open)endTour()};
 
-// ---- 메모 가져오기 ----
-function parse(text){
-  const now=new Date(),pool=entries.map(e=>[e.date,e.name,e.amt,!!e.income].join('|')),all=[],fresh=[],miss=[];
-  for(const l of text.split('\n')){
-    const r=l.match(/^\s*([+\-−–])?\s*([\d,]+)\s*원?\s*\(\s*(\d{1,2})월\s*(\d{1,2})일\s*(.*?)\)?\s*$/);if(!r){if(/^\s*[+\-−–]?\s*\d/.test(l))miss.push(l.trim());continue}
-    const mo=+r[3],d=+r[4],amt=int(r[2]);if(!amt||mo<1||mo>12){miss.push(l.trim());continue}
-    // 연도가 없으니 오늘과 가장 가까운 해로 본다
-    const y=[-1,0,1].map(i=>now.getFullYear()+i).sort((a,b)=>Math.abs(new Date(a,mo-1,d)-now)-Math.abs(new Date(b,mo-1,d)-now))[0];
-    if(d<1||d>days(y+'-'+p2(mo))){miss.push(l.trim());continue}
-    const e={date:y+'-'+p2(mo)+'-'+p2(d),name:r[5].trim().slice(0,60),amt,income:r[1]==='+'};all.push(e);
-    const i=pool.indexOf([e.date,e.name,e.amt,e.income].join('|'));if(i<0)fresh.push(e);else pool.splice(i,1);
-  }
-  return{all,fresh,miss};
-}
-let taking=false;
-function count(){const{all,fresh,miss}=parse($('paste').value);$('miss').hidden=!miss.length;$('miss').textContent=`읽지 못한 줄이 ${miss.length}개 있어요. 직접 기록해 주세요: ${miss.join(' / ')}`;$('take').textContent=all.length?`새 기록 ${fresh.length}건 가져오기`:'가져오기';$('take').disabled=taking||!db||!live.entries||!fresh.length}
+// ---- 메모 가져오기: 읽고 확인받는 일은 memo.js가 한다 ----
+function count(){$('take').disabled=!db||!live.entries||!live.plans||!$('paste').value.trim()}
 $('paste').oninput=count;
-$('take').onclick=async()=>{
-  const{fresh,miss}=parse($('paste').value);taking=true;count();let n=0;
-  try{for(const e of fresh){await put({...e,id:newId(),at:Date.now()+n});n++}$('paste').value=miss.join('\n');toast(n+'건 가져왔어요.'+(miss.length?` 읽지 못한 ${miss.length}줄은 남겨 뒀어요.`:''))}
-  catch(e){console.error(e);toast(`${n}건만 저장했어요. 다시 누르면 나머지를 가져와요.`)}
-  taking=false;count();
-};
+$('take').onclick=()=>{if(typeof HanpunMemo!=='undefined'&&$('memo'))HanpunMemo.open($('paste').value)};
+// 계획을 먼저 저장하고 기록을 하나씩 넣는다. 되돌리기는 넣은 것만 지우고 계획을 전으로 돌린다
+async function takeMemo(plan,list,np){
+  const m=month,had=m in plans?structuredClone(plans[m]):null,ids=[],text=$('paste').value,at=Date.now();
+  await chain;if(plan)await db.doc('plans/'+m).set(plan);
+  for(const e of list){const id=newId();await put({...e,id,at:at+ids.length});ids.push(id)}
+  $('paste').value='';count();
+  if(!plan&&list.length&&!list.some(e=>e.date.slice(0,7)===m))go(list[list.length-1].date.slice(0,7));
+  toast([np?`계획 ${np}개`:'',list.length?`기록 ${list.length}건`:''].filter(Boolean).join(', ')+' 넣었어요.',async()=>{
+    try{for(const id of ids)await db.doc('entries/'+id).delete();if(plan)await(had?db.doc('plans/'+m).set(had):db.doc('plans/'+m).delete());$('paste').value=text;count();toast('되돌렸어요.')}catch(e){fail(e)}
+  });
+}
 $('copy').onclick=()=>{
   const t=of(month).sort((a,b)=>a.date.localeCompare(b.date)||(a.at||0)-(b.at||0)).map(e=>`${e.income?'+':'-'}${won(e.amt)}원(${md(e.date)} ${e.name})`).join('\n');
   navigator.clipboard.writeText(t).then(()=>toast('복사했어요.'),()=>{$('paste').value=t;$('paste').select();toast('위 칸에 넣어 뒀어요. 직접 복사해 주세요.')});
@@ -394,6 +386,9 @@ addEventListener('pageshow',ev=>{if(ev.persisted&&slot!==null)gate()});
 // ---- 스크린샷 ----
 if(typeof HanpunShot!=='undefined'&&$('shPick'))HanpunShot.init({won,int,today,toast,ready:()=>!!db&&!!live.entries&&!locked,entries:()=>entries,
   add:(e,n)=>put({...e,id:newId(),at:Date.now()+n}),done:(d,n)=>{go(d.slice(0,7));toast(n+'건 추가했어요.')}});
+
+if(typeof HanpunMemo!=='undefined'&&$('memo'))HanpunMemo.init({won,int,toast,calc,day:defDate,month:()=>month,plan:()=>planOf(month),entries:()=>entries,save:takeMemo,
+  flush:()=>{if(dirty)savePlan()},ready:()=>!!db&&!!live.entries&&!!live.plans&&!locked});
 
 // ---- 시작 ----
 let asked=false;

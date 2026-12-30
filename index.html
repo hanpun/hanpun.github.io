@@ -16,7 +16,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
-<link rel="stylesheet" href="./style.css?v=3">
+<link rel="stylesheet" href="./style.css?v=4">
 </head>
 <body>
 <p id="note" role="status" hidden></p>
@@ -56,9 +56,8 @@
     <h2>기록</h2>
     <div id="list"></div>
     <details id="imp"><summary>메모에서 한꺼번에 가져오기</summary>
-      <p>메모장에 적은 줄을 그대로 붙여넣으세요. 예: -3500원(12월 16일 커피). 이미 있는 기록은 건너뛰어요.</p>
+      <p>메모장에 적은 대로 붙여넣으세요. 넣기 전에 먼저 보여 드려요.</p>
       <textarea id="paste" aria-label="붙여넣을 메모"></textarea>
-      <p id="miss" role="status" style="color:var(--rose);margin-top:8px" hidden></p>
       <div class="acts"><button class="go" id="take" disabled>가져오기</button><button id="copy">이 달 기록 복사</button></div>
     </details>
   </section>
@@ -133,6 +132,12 @@
   <p class="res" id="shSkip" hidden></p>
   <div class="acts" id="shActs"><button class="go" id="shGo" type="button"></button><button id="shNo" type="button">닫기</button></div>
 </dialog>
+<dialog id="memo" aria-labelledby="mmT">
+  <h2 id="mmT" tabindex="-1" style="outline:0">이렇게 넣을까요?</h2><p id="mmP" role="status"></p>
+  <div id="mmSum" hidden></div>
+  <div id="mmList"></div>
+  <div class="acts" id="mmActs"><button class="go" id="mmGo" type="button"></button><button id="mmNo" type="button">닫기</button></div>
+</dialog>
 <dialog id="ask" aria-labelledby="askT"><p id="askT"></p><div class="acts"><button class="go" id="askY" type="button"></button><button id="askN" type="button">취소</button></div></dialog>
 <dialog id="guide" aria-labelledby="gT" aria-describedby="gP">
   <span id="hole"></span>
@@ -141,8 +146,9 @@
 </dialog>
 <div id="toast" role="status" hidden><span></span><button hidden>되돌리기</button></div>
 <noscript><p class="band">이 가계부는 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
-<script src="./store.js?v=3"></script>
-<script src="./shot.js?v=3"></script>
-<script src="./app.js?v=3"></script>
+<script src="./store.js?v=4"></script>
+<script src="./shot.js?v=4"></script>
+<script src="./memo.js?v=4"></script>
+<script src="./app.js?v=4"></script>
 </body>
 </html>

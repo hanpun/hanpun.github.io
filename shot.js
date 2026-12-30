@@ -78,7 +78,7 @@ const HanpunShot=(()=>{
     }
     return ls;
   }
-  const MONEY=/([-−–—+])?\s*(\d+(?:[.,/]+\s?\d+)*)\s*[원윈웬왼]|([-−–—+])\s*(\d{1,3}(?:[.,]+\s?\d{3})+)|(?<![\d.,:])(\d{1,3}(?:[.,]+\d{3})+)(?![\d.,:])/g;
+  const MONEY=/([-−–—+])?\s*(\d+(?:[.,/]+\s?\d+)*)\s*[원윈웬왼]|([-−–—+])\s*(\d{1,3}(?:[.,]+\s?\d{3})+)|(\d{1,3}(?:[.,]+\d{3})+)(?![\d.,:])/g;
   const digits=s=>+s.replace(/\D/g,'');
   const proper=s=>/^\d{1,3}([.,]+\d{3})*$/.test(s.replace(/\s/g,''));
 
@@ -124,7 +124,7 @@ const HanpunShot=(()=>{
     ls.forEach((l,li)=>{
       let s='';const at=[];l.w.forEach(w=>{if(s)s+=' ';at.push(s.length);s+=w.t});l.s=s;
       const d=dateIn(s,now);
-      const hits=[...s.matchAll(MONEY)];l.money=!!hits.length;
+      const hits=[...s.matchAll(MONEY)].filter(m=>!(m[5]&&/[\d.,:]/.test(s[m.index-1]||'')));l.money=!!hits.length;
       const flat=s.replace(/\s/g,''),wd=(flat.match(/([일월화수목금토])[요묘][일을올읽]/)||[])[1];
       l.days=l.w.map(w=>({...w,t:w.t.replace(/^[([{|]|[)\]}|]$/g,'')})).filter(w=>/^\d{1,2}$/.test(w.t)&&+w.t>0&&+w.t<32); // 고른 날의 동그라미는 괄호로 읽히기도 한다
       l.week=!hits.length&&l.w.filter(w=>/^[가-힣]$/.test(w.t)).length>=5&&new Set(l.w.filter(w=>w.t.length===1&&WD.includes(w.t)).map(w=>w.t)).size>=3&&!/\d|요/.test(flat); // "11일 수요일 평소보다"와 헷갈리지 않게
