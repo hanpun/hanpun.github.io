@@ -1,5 +1,5 @@
 // 인터넷이 없어도 열리게 화면 파일을 보관한다. 연결되면 항상 새 파일을 먼저 쓴다.
-const CACHE='hanpun-14',OCR='hanpun-ocr-1',FILES=['./','./index.html','./style.css?v=14','./theme.js?v=14','./store.js?v=14','./shot.js?v=14','./memo.js?v=14','./app.js?v=14','./manifest.webmanifest','./icons/cat-192.png','./icons/cat-512.png','./icons/cat-180.png'];
+const CACHE='hanpun-15',OCR='hanpun-ocr-1',FILES=['./','./index.html','./style.css?v=15','./theme.js?v=15','./store.js?v=15','./shot.js?v=15','./memo.js?v=15','./cat.js?v=15','./app.js?v=15','./manifest.webmanifest','./icons/cat-192.png','./icons/cat-512.png','./icons/cat-180.png','./icons/hanpun.webp'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('hanpun-')&&x!==CACHE&&x!==OCR).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

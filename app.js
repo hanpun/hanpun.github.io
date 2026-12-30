@@ -10,7 +10,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1
 const shift=(m,n)=>{const d=new Date(+m.slice(0,4),+m.slice(5)-1+n,1);return d.getFullYear()+'-'+p2(d.getMonth()+1)};
 const days=m=>new Date(+m.slice(0,4),+m.slice(5),0).getDate();
 // 한 달을 며칠부터 셀지. 5일이면 "12월"은 12월 5일부터 1월 4일까지다. 그 날짜가 없는 달은 말일부터 센다
-let day1=1;
+let day1=1,cat=true; // cat: 그래프에 한푼이를 보일지
 const begin=m=>m+'-'+p2(Math.min(day1,days(m))),mOf=d=>{const m=d.slice(0,7);return d>=begin(m)?m:shift(m,-1)};
 const no=d=>Date.UTC(+d.slice(0,4),d.slice(5,7)-1,+d.slice(8))/864e5,plus=(d,n)=>new Date((no(d)+n)*864e5).toISOString().slice(0,10);
 const until=m=>plus(begin(shift(m,1)),-1),len=m=>no(until(m))-no(begin(m))+1,nth=d=>no(d)-no(begin(mOf(d)))+1;
@@ -146,6 +146,12 @@ function draw(){
   if(big&&hi>lo&&big.amt/(hi-lo)>.15){const d=nth(big.date);h+=`<text id="big" x="${x(d-.5)+9}" y="${y(v[d-1])+14}" style="fill:var(--ink)">${esc(big.name)} −${won(big.amt)}</text>`}
   s.innerHTML=h;
   const b=$('big');if(b){const w=b.getComputedTextLength();if(+b.getAttribute('x')+w>W)b.setAttribute('x',Math.max(0,W-w))}
+  // 한푼이: 오늘 쓸 수 있는 돈을 넘겼거나 남은 돈이 마이너스면 화내고, 기록이 없으면 잔다
+  const outs=list.filter(e=>!e.income),spent=add(outs.filter(e=>e.date===t)),left=no(until(month))-no(t)+1;
+  HanpunCat.show({on:cat,W,z,key:month,out:add(outs),mood:!list.length?'nap':L.bal<0||month===cur&&spent*left>L.bal+spent?'mad':'joy',busy:tall=>{
+    const o=[],top=z-tall;
+    for(let d=0;d<=end;d++){const l=d?x(d-.5):0,Y=y(v[d]),Q=d?y(v[d-1]):Y;if(Y>top&&Y<z)o.push([l,d<end?x(d+.5):x(end)+7]);if(Math.max(Y,Q)>top&&Math.min(Y,Q)<z)o.push([l-2,l+2])}
+    s.querySelectorAll('text').forEach(e=>{const r=e.getBBox();if(r.y+r.height>top&&r.y<z)o.push([r.x-4,r.x+r.width+4])});return o}});
 }
 
 // ---- 저장 ----
@@ -158,7 +164,7 @@ function toast(msg,undo){
 const cut=(s,n)=>(s?s.length>10?s.slice(0,10).trim()+'…':s:n)+' 삭제했어요.'; // 이름이 길어도 알림이 한 줄에 들어가게
 const fail=e=>{console.error(e);toast(e?.code==='quota_exceeded'?'저장 공간이 가득 찼어요.':'저장하지 못했어요. 잠시 뒤 다시 해 주세요.')};
 const put=e=>{const{id,...d}=e;return db.doc('entries/'+id).set(d)};
-const saveSet=()=>{const t=HanpunTheme.clean(theme),d={carry,seen:seen?2:0,setup,start:day1,...(t?{theme:t}:{})};chain=chain.then(()=>db.doc('settings/main').set(d)).catch(fail)};
+const saveSet=()=>{const t=HanpunTheme.clean(theme),d={carry,seen:seen?2:0,setup,start:day1,...(cat?{}:{cat:false}),...(t?{theme:t}:{})};chain=chain.then(()=>db.doc('settings/main').set(d)).catch(fail)};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function savePlan(){
   if(!db||!live.plans)return;
@@ -372,11 +378,12 @@ $('set').addEventListener('click',ev=>{const b=ev.target.closest('.sw button');i
 for(const[i,k]of[['cBg','bg'],['cUi','ui']]){$(i).oninput=()=>recolor(k,$(i).value,false);$(i).onchange=()=>recolor(k,$(i).value)}
 $('thNo').onclick=()=>{HanpunTheme.show(null);recolor('bg',HanpunTheme.BASE.bg)};
 function openSet(at){if(dirty)savePlan();paint();drawDay();$('set').showModal();$('set').scrollTop=0;$('setT').focus({preventScroll:true});if(at)$(at).scrollIntoView({block:'start'})}
+$('catOn').onchange=()=>{if(!db||!live.settings){$('catOn').checked=cat;return}cat=$('catOn').checked;draw();saveSet()};
 $('gear').onclick=()=>openSet();$('toBk').onclick=()=>openSet('bkBox');$('setX').onclick=()=>$('set').close();paint();
 
 // ---- 문제 알리기: 누를 때만 구글 폼을 연다 ----
 // BUG에는 폼의 "미리 채워진 링크"를 넣는다. 쓰는 환경 칸에 ENV라고 적어서 만든 링크여야 한다. NAME은 올릴 때마다 리비전 노트와 같게 고친다
-const NAME='v0.7.2',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
+const NAME='v0.8',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
 // 버전과 기기 종류만 담는다. 아이디, 기록, 금액은 넣지 않는다
 function env(){
   const u=navigator.userAgent,has=(r,n)=>r.test(u)&&n;
@@ -566,7 +573,7 @@ if(db){
   const ok=k=>{got[k]=live[k]=true;render();count();if(ready()&&!asked){asked=true;first()}};
   db.collection('plans').onSnapshot(q=>{plans=Object.fromEntries(q.docs.map(d=>{const p=d.data();return[d.id,{...blank(),...p,...(p.safe?{}:{old:true})}]}));ok('plans')});
   db.collection('entries').onSnapshot(q=>{entries=q.docs.map(d=>({...d.data(),id:d.id}));ok('entries')});
-  db.doc('settings/main').onSnapshot(d=>{const v=d.data()||{};carry=v.carry??true;seen=v.seen===2;setup=!!v.setup;theme=v.theme||null;HanpunTheme.use(theme);paint();setDay(v.start||1);ok('settings');drawDay()});
+  db.doc('settings/main').onSnapshot(d=>{const v=d.data()||{};carry=v.carry??true;seen=v.seen===2;setup=!!v.setup;theme=v.theme||null;cat=v.cat!==false;$('catOn').checked=cat;HanpunTheme.use(theme);paint();setDay(v.start||1);ok('settings');drawDay()});
   db.collection('adjust').onSnapshot(q=>{adj=Object.fromEntries(q.docs.map(d=>[d.id,d.data().way]));ok('adjust')});
   navigator.storage?.persist?.().catch(()=>{});
 }
