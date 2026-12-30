@@ -369,9 +369,10 @@ function openSet(at){if(dirty)savePlan();paint();$('set').showModal();$('set').s
 $('gear').onclick=()=>openSet();$('toBk').onclick=()=>openSet('bkBox');$('setX').onclick=()=>$('set').close();paint();
 
 // ---- 백업 ----
-function ask(text,yes){
-  $('askT').textContent=text;$('askY').textContent=yes;$('ask').showModal();
-  return new Promise(r=>{const end=v=>{if($('ask').open)$('ask').close();r(v)};$('askY').onclick=()=>end(true);$('askN').onclick=()=>end(false);$('ask').oncancel=()=>r(false)});
+// 아니오를 넘기면 되돌릴 수 없는 일을 묻는 창이다. 두 번 누르다가 예가 눌리지 않게 잠깐 기다리고, 처음 자리도 아니오에 둔다
+function ask(text,yes,no){
+  const at=performance.now();$('askT').textContent=text;$('askY').textContent=yes;$('askN').textContent=no||'취소';$('ask').classList.toggle('yn',!!no);$('ask').showModal();if(no)$('askN').focus();
+  return new Promise(r=>{const end=v=>{if($('ask').open)$('ask').close();r(v)};$('askY').onclick=()=>{if(!no||performance.now()-at>400)end(true)};$('askN').onclick=()=>end(false);$('ask').oncancel=()=>r(false)});
 }
 function backupLine(){
   let t=null;try{t=localStorage.getItem(HanpunStore.bkKey(slot))}catch{}
@@ -398,8 +399,12 @@ $('rf').onchange=async()=>{
 };
 $('wipe').onclick=async()=>{
   if(!db||!await ask(`${myName()} 아이디의 기록 ${entries.length}건과 한 달 계획을 모두 지울까요?\n아이디도 함께 지워지고, 되돌릴 수 없어요.`,'모두 지우기'))return;
-  try{await chain;dirty=false;HanpunStore.drop(slot);HanpunTheme.use(null);location.reload()}catch(e){fail(e)}
+  remove(slot).catch(fail);
 };
+async function remove(s){
+  await chain;if(s===slot)dirty=false;HanpunStore.drop(s);
+  if(s===slot){HanpunTheme.use(null);location.reload()}
+}
 
 // ---- 들어올 때마다 누구의 가계부인지 확인 ----
 // 잠금 기능이 아니다. 아이디마다 기록을 따로 보여 줄 뿐이고, 잊었을 때는 목록에서 고를 수 있다.
@@ -442,10 +447,28 @@ $('wf').onsubmit=ev=>{
 $('wIn').oninput=()=>miss('');
 $('wNew').onclick=()=>{const n=HanpunStore.clean($('wIn').value),hit=HanpunStore.find(n);hit?enter(hit.slot):make(n)};
 $('wNo').onclick=()=>$('who').close();
-$('wLost').onclick=()=>{
-  const l=$('wList'),on=l.hidden;l.hidden=!on;$('wLost').setAttribute('aria-expanded',on);l.textContent='';
-  if(on)HanpunStore.list().filter(x=>x.name).forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x.name;b.onclick=()=>enter(x.slot);l.append(b)});
-};
+$('wLost').onclick=()=>{const l=$('wList'),on=l.hidden;l.hidden=!on;$('wLost').setAttribute('aria-expanded',on);if(on)names()};
+function names(){
+  const L=HanpunStore.list().filter(x=>x.name),l=$('wList');if(!L.length){HanpunTheme.use(null);return gate()}
+  l.textContent='';
+  for(const x of L){
+    const r=document.createElement('div'),[b,d]=[x.name,'삭제'].map(t=>{const b=document.createElement('button');b.type='button';b.textContent=t;r.append(b);return b});
+    b.onclick=()=>enter(x.slot);d.onclick=()=>dropId(x);d.setAttribute('aria-label',x.name+' 삭제');l.append(r);
+  }
+}
+async function dropId(x){
+  if(!await ask(`${x.name} 아이디를 정말 삭제하시겠습니까?\n정보가 다 사라지고 되돌릴 수 없습니다.`,'예','아니오'))return;
+  // 묻는 사이에 다른 창에서 지우고 새로 만든 자리일 수 있으니, 고른 그 아이디일 때만 지운다
+  const on=HanpunStore.list().some(y=>y.slot===x.slot&&y.name===x.name);
+  if(on)try{await remove(x.slot)}catch(e){return fail(e)}
+  if(on&&x.slot===slot)return;
+  names();if(on)toast(cut(x.name,'아이디를'));
+}
+// 다른 창에서 이 아이디를 지웠으면 처음 화면으로 돌아간다. 그대로 두면 지운 자리에 기록이 다시 생긴다
+addEventListener('storage',()=>{
+  if(slot!==null&&!myName()){dirty=false;db=null;location.reload()}
+  else if($('who').open&&!$('wList').hidden)names();
+});
 $('who').addEventListener('cancel',ev=>{if(locked)ev.preventDefault()});
 $('who').onclose=()=>{if(locked&&!$('who').open)$('who').showModal()};
 $('reId').onclick=()=>{if(slot!==null)gate('rename')};

@@ -40,7 +40,7 @@ const HanpunStore=(()=>{
     const L=list(),slot=L.find(x=>!x.name)?.slot??(L.length?Math.max(...L.map(x=>x.slot))+1:0);
     rename(slot,name);return slot;
   }
-  const drop=slot=>[keyOf(slot),nameKey(slot),bkKey(slot)].forEach(k=>localStorage.removeItem(k));
+  const drop=slot=>[keyOf(slot),keyOf(slot)+':broken',nameKey(slot),bkKey(slot)].forEach(k=>localStorage.removeItem(k));
   function open(slot=0){
     const KEY=keyOf(slot),subs=[];
     localStorage.setItem(KEY+':test','1');localStorage.removeItem(KEY+':test'); // 저장이 막힌 브라우저면 여기서 바로 알 수 있다
