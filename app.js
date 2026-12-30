@@ -9,6 +9,11 @@ const p2=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const shift=(m,n)=>{const d=new Date(+m.slice(0,4),+m.slice(5)-1+n,1);return d.getFullYear()+'-'+p2(d.getMonth()+1)};
 const days=m=>new Date(+m.slice(0,4),+m.slice(5),0).getDate();
+// 한 달을 며칠부터 셀지. 5일이면 "12월"은 12월 5일부터 1월 4일까지다. 그 날짜가 없는 달은 말일부터 센다
+let day1=1;
+const begin=m=>m+'-'+p2(Math.min(day1,days(m))),mOf=d=>{const m=d.slice(0,7);return d>=begin(m)?m:shift(m,-1)};
+const no=d=>Date.UTC(+d.slice(0,4),d.slice(5,7)-1,+d.slice(8))/864e5,plus=(d,n)=>new Date((no(d)+n)*864e5).toISOString().slice(0,10);
+const until=m=>plus(begin(shift(m,1)),-1),len=m=>no(until(m))-no(begin(m))+1,nth=d=>no(d)-no(begin(mOf(d)))+1;
 const md=d=>+d.slice(5,7)+'월 '+ +d.slice(8)+'일';
 const blank=()=>({salary:0,invest:0,lunchPrice:0,lunchDays:0,lunchPoint:0,safe:[],fixed:[],plus:[]});
 const F={salary:'salary',invest:'invest',lp:'lunchPrice',ld:'lunchDays',lpt:'lunchPoint'};
@@ -25,7 +30,7 @@ const add=a=>a.reduce((s,x)=>s+(x.amt||0),0);
 const calc=p=>{const fixed=lunch(p)+add(p.fixed),safe=add(p.safe),free=p.salary-safe-p.invest-fixed,plus=add(p.plus);return{fixed,safe,free,plus,allow:free+plus}};
 const planId=m=>{const k=Object.keys(plans).sort();return k.filter(x=>x<=m).pop()};
 const planOf=m=>dirty&&m===month?draft:plans[planId(m)]||blank();
-const of=m=>entries.filter(e=>e.date.slice(0,7)===m);
+const of=m=>{const a=begin(m),b=begin(shift(m,1));return entries.filter(e=>e.date>=a&&e.date<b)};
 const flow=m=>of(m).reduce((s,e)=>s+(e.income?e.amt:-e.amt),0);
 // 첫 달부터 차례로 계산한다. 모자란 돈은 고른 방법대로 다음 달들에 반영한다.
 //  carry: 다음 달에서 그대로 빼기 / spread: 세 달에 나눠 빼기 / invest: 다음 달 투자에서 옮기기 (적금·청약은 건드리지 않는다)
@@ -49,7 +54,7 @@ function led(to,force={}){
 // ---- 화면 ----
 function render(){
   const L=led(month),{bal}=L,list=of(month),t=today();
-  $('mon').textContent=+month.slice(0,4)+'년 '+ +month.slice(5)+'월';
+  $('mon').innerHTML=+month.slice(0,4)+'년 '+ +month.slice(5)+'월'+(day1>1?`<small>${md(begin(month))} ~ ${md(until(month))}</small>`:'');
   if(!ready()){
     $('bal').textContent='…';$('bal').className='num';$('say').textContent='불러오는 중이에요.';
     $('sum').innerHTML=$('list').innerHTML=$('chart').innerHTML='';$('fix').hidden=$('toFix').hidden=$('moved').hidden=true;
@@ -58,12 +63,12 @@ function render(){
   $('bal').innerHTML=won(bal)+'<small>원</small>';$('bal').className='num'+(bal<0?' neg':'');
   const out=add(list.filter(e=>!e.income)),inc=add(list.filter(e=>e.income));
   const ps=Object.keys(plans).sort(),early=!dirty&&month<ps[0]; // 가계부를 시작하기 전 달
-  const left=month===t.slice(0,7)?days(month)-+t.slice(8)+1:0;
+  const left=month===mOf(t)?no(until(month))-no(t)+1:0;
   $('say').textContent=!ps.length&&!dirty?'아래 한 달 계획에 수입과 고정비를 적으면 용돈이 계산돼요.'
     :early?list.length?'한 달 계획을 적으면 남은 돈이 계산돼요.':`${+ps[0].slice(5)}월부터 시작한 가계부예요.`
-    :L.allow<0?`한 달 계획이 ${won(-L.allow)}원 모자라요. 수입과 나가는 돈을 확인해 주세요.`
+    :L.allow<0?`한 달 계획이 ${won(-L.allow)}원 모자라요.\n수입과 나가는 돈을 확인해 주세요.`
     :bal<0?'쓸 수 있는 돈보다 '+won(-bal)+'원 더 썼어요.'
-    :left?'이번 달 '+left+'일 남았어요. 하루 '+won(Math.floor(bal/left))+'원씩 쓸 수 있어요.':'이 달에 남은 돈이에요.';
+    :left?'이번 달 '+left+'일 남았어요.\n하루 '+won(Math.floor(bal/left))+'원씩 쓸 수 있어요.':'이 달에 남은 돈이에요.';
   $('sum').innerHTML=[['한 달 용돈',L.allow],L.over?['지난달에서 넘어온 돈',L.over]:0,L.moved?['투자에서 옮긴 돈',L.moved]:0,L.later?[L.later>0?'뒤로 미룬 돈':'나눠 빼는 돈',L.later]:0,['쓴 돈',out],inc?['들어온 돈',inc]:0].filter(Boolean)
     .map(([a,b])=>`<div><dt>${a}</dt><dd class="num">${won(b)}원</dd></div>`).join('');
   $('moved').hidden=!L.moved;
@@ -124,10 +129,10 @@ function drawPlan(force){
 }
 function draw(){
   const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W||!ready())return;
-  const n=days(month),t=today(),list=of(month),L=led(month),start=L.start,from=start===L.allow?'한 달 용돈':'용돈과 넘어온 돈';
-  const last=Math.max(...list.map(e=>+e.date.slice(8)),1),cur=t.slice(0,7);
-  const end=month<cur?n:month===cur?Math.max(last,+t.slice(8)):last;
-  const by=Array(n+1).fill(0);list.forEach(e=>by[+e.date.slice(8)]+=e.income?e.amt:-e.amt);
+  const n=len(month),t=today(),list=of(month),L=led(month),start=L.start,from=start===L.allow?'한 달 용돈':'용돈과 넘어온 돈';
+  const last=Math.max(...list.map(e=>nth(e.date)),1),cur=mOf(t);
+  const end=month<cur?n:month===cur?Math.max(last,nth(t)):last;
+  const by=Array(n+1).fill(0);list.forEach(e=>by[nth(e.date)]+=e.income?e.amt:-e.amt);
   const v=[start];for(let d=1;d<=end;d++)v[d]=v[d-1]+by[d];
   const hi=Math.max(0,...v)||1,lo=Math.min(0,...v),y=a=>26+(hi-a)/(hi-lo||1)*(H-26-34),x=d=>d/n*W;
   let p=`M0 ${y(start)}`;for(let d=1;d<=end;d++)p+=`H${x(d-.5)}V${y(v[d])}`;p+=`H${x(end)}`;
@@ -136,8 +141,9 @@ function draw(){
   <path d="${p}V${z}H0Z" fill="url(#g)" opacity=".13"/><path d="M0 ${z}H${W}" style="stroke:var(--dusk)" stroke-dasharray="3 5"/>
   <path d="${p}" fill="none" stroke="url(#g)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x(end)}" cy="${y(v[end])}" r="5" style="fill:var(--${v[end]<0?'rose':'ink'})"/>
   <text x="0" y="${y(start)-9}">${from} ${won(start)}원</text>`;
-  h+=[1,10,20,n].map(d=>`<text x="${x(d-.5)}" y="${H-4}" text-anchor="${d===1?'start':d===n?'end':'middle'}">${d}일</text>`).join('');
-  if(big&&hi>lo&&big.amt/(hi-lo)>.15){const d=+big.date.slice(8);h+=`<text id="big" x="${x(d-.5)+9}" y="${y(v[d-1])+14}" style="fill:var(--ink)">${esc(big.name)} −${won(big.amt)}</text>`}
+  const tag=d=>{const a=plus(begin(month),d-1);return day1>1&&(d===1||d===n)?md(a):+a.slice(8)+'일'};
+  h+=[1,10,20,n].map(d=>`<text x="${x(d-.5)}" y="${H-4}" text-anchor="${d===1?'start':d===n?'end':'middle'}">${tag(d)}</text>`).join('');
+  if(big&&hi>lo&&big.amt/(hi-lo)>.15){const d=nth(big.date);h+=`<text id="big" x="${x(d-.5)+9}" y="${y(v[d-1])+14}" style="fill:var(--ink)">${esc(big.name)} −${won(big.amt)}</text>`}
   s.innerHTML=h;
   const b=$('big');if(b){const w=b.getComputedTextLength();if(+b.getAttribute('x')+w>W)b.setAttribute('x',Math.max(0,W-w))}
 }
@@ -152,7 +158,7 @@ function toast(msg,undo){
 const cut=(s,n)=>(s?s.length>10?s.slice(0,10).trim()+'…':s:n)+' 삭제했어요.'; // 이름이 길어도 알림이 한 줄에 들어가게
 const fail=e=>{console.error(e);toast(e?.code==='quota_exceeded'?'저장 공간이 가득 찼어요.':'저장하지 못했어요. 잠시 뒤 다시 해 주세요.')};
 const put=e=>{const{id,...d}=e;return db.doc('entries/'+id).set(d)};
-const saveSet=()=>{const t=HanpunTheme.clean(theme),d={carry,seen:seen?2:0,setup,...(t?{theme:t}:{})};chain=chain.then(()=>db.doc('settings/main').set(d)).catch(fail)};
+const saveSet=()=>{const t=HanpunTheme.clean(theme),d={carry,seen:seen?2:0,setup,start:day1,...(t?{theme:t}:{})};chain=chain.then(()=>db.doc('settings/main').set(d)).catch(fail)};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function savePlan(){
   if(!db||!live.plans)return;
@@ -161,14 +167,14 @@ function savePlan(){
 }
 
 // ---- 입력 ----
-const defDate=()=>month===today().slice(0,7)?today():month+'-01';
+const defDate=()=>month===mOf(today())?today():begin(month);
 function resetForm(){editing=nid=null;dateTouched=false;$('amt').value=$('nm').value='';$('kOut').checked=true;$('dt').value=defDate();formMode()}
 function formMode(){$('ft').textContent=editing?'기록 고치기':'기록하기';$('save').textContent=editing?'고친 내용 저장':'추가';$('cancel').hidden=!editing}
 function go(m){if(dirty)savePlan();month=m;if(!editing&&!dateTouched)$('dt').value=defDate();render()}
 $('prev').onclick=()=>go(shift(month,-1));$('next').onclick=()=>go(shift(month,1));
 function dayCheck(){
-  const t=today(),was=lastDay.slice(0,7);if(t===lastDay)return;lastDay=t;
-  if(month===was&&!editing&&!dateTouched)go(t.slice(0,7));else render();
+  const t=today(),was=mOf(lastDay);if(t===lastDay)return;lastDay=t;
+  if(month===was&&!editing&&!dateTouched)go(mOf(t));else render();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(dirty)savePlan()}else dayCheck()});
 addEventListener('focus',dayCheck);
@@ -180,7 +186,7 @@ $('f').onsubmit=async ev=>{
   const date=$('dt').value||defDate(),old=entries.find(e=>e.id===editing);
   const e={id:old?.id||(nid??=newId()),date,name:$('nm').value.trim(),amt,income:$('kIn').checked,at:old?.at||Date.now()};
   sending=true;$('save').disabled=true;
-  try{await put(e);resetForm();go(date.slice(0,7));toast(old?'고쳤어요.':md(date)+'에 기록했어요.',old?()=>put(old).catch(fail):null)}catch(x){fail(x)}
+  try{await put(e);resetForm();go(mOf(date));toast(old?'고쳤어요.':md(date)+'에 기록했어요.',old?()=>put(old).catch(fail):null)}catch(x){fail(x)}
   sending=false;$('save').disabled=false;
 };
 $('list').onclick=ev=>{
@@ -289,7 +295,7 @@ async function takeMemo(plan,list,np){
   if(plan)set['plans/'+m]=plan;list.forEach((e,i)=>set['entries/'+newId()]={...e,at:at+i});
   const ids=Object.keys(set).filter(k=>k.startsWith('entries/'));await chain;await db.bulk(set);
   $('paste').value='';count();
-  if(!plan&&list.length&&!list.some(e=>e.date.slice(0,7)===m))go(list[list.length-1].date.slice(0,7));
+  if(!plan&&list.length&&!list.some(e=>mOf(e.date)===m))go(mOf(list[list.length-1].date));
   toast([np?`계획 ${np}개`:'',list.length?`기록 ${list.length}건`:''].filter(Boolean).join(', ')+' 넣었어요.',()=>
     db.bulk(plan&&had?{['plans/'+m]:had}:{},[...ids,...(plan&&!had?['plans/'+m]:[])]).then(()=>{$('paste').value=text;count();toast('되돌렸어요.')},fail));
 }
@@ -319,7 +325,7 @@ $('sf').onsubmit=ev=>{
 };
 $('sNo').onclick=endSetup;
 $('setup').addEventListener('cancel',ev=>{ev.preventDefault();endSetup()});
-function first(){if(!setup&&!Object.keys(plans).length&&!entries.length){setupSum();$('sMid').hidden=today().slice(8)==='01';$('setup').showModal();$('suT').focus()}else if(!seen)tour()}
+function first(){if(!setup&&!Object.keys(plans).length&&!entries.length){setupSum();drawDay();$('setup').showModal();$('suT').focus()}else if(!seen)tour()}
 
 // ---- 어디서 열었는지에 따른 안내 ----
 // 카톡이나 인스타 안에서 열면 기록이 그 앱 안에만 남고, 아이폰은 홈 화면 앱과 사파리의 저장 공간이 따로다.
@@ -365,8 +371,22 @@ function recolor(k,c,keepIt=true){HanpunTheme.show({...HanpunTheme.now,[k]:c});p
 $('set').addEventListener('click',ev=>{const b=ev.target.closest('.sw button');if(b)recolor(b.dataset.k,b.dataset.c);else if(ev.target===$('set')&&ev.clientX&&ev.clientX<$('set').getBoundingClientRect().left)$('set').close()});
 for(const[i,k]of[['cBg','bg'],['cUi','ui']]){$(i).oninput=()=>recolor(k,$(i).value,false);$(i).onchange=()=>recolor(k,$(i).value)}
 $('thNo').onclick=()=>{HanpunTheme.show(null);recolor('bg',HanpunTheme.BASE.bg)};
-function openSet(at){if(dirty)savePlan();paint();$('set').showModal();$('set').scrollTop=0;$('setT').focus({preventScroll:true});if(at)$(at).scrollIntoView({block:'start'})}
+function openSet(at){if(dirty)savePlan();paint();drawDay();$('set').showModal();$('set').scrollTop=0;$('setT').focus({preventScroll:true});if(at)$(at).scrollIntoView({block:'start'})}
 $('gear').onclick=()=>openSet();$('toBk').onclick=()=>openSet('bkBox');$('setX').onclick=()=>$('set').close();paint();
+
+// ---- 한 달 시작 날짜 ----
+$('day').innerHTML=$('sDay').innerHTML=Array.from({length:31},(_,i)=>`<option value="${i+1}">${i<30?i+1+'일':'말일'}</option>`).join('');
+// 기록의 날짜는 그대로 두고, 어느 달로 묶을지만 바꾼다
+function setDay(n){
+  if(n===day1)return;if(dirty)savePlan();
+  const cur=month===mOf(today());day1=n;if(cur)month=mOf(today());if(!editing&&!dateTouched)$('dt').value=defDate();
+}
+function drawDay(){
+  const m=mOf(today()),a=begin(m),p=Object.keys(plans).sort()[0],n=p?entries.filter(e=>e.date.slice(0,7)>=p&&e.date<begin(p)).length:0;$('day').value=$('sDay').value=day1;
+  $('dayP').textContent=day1>1?`이번 달은 ${md(a)}부터 ${md(until(m))}까지예요.`+(p>m?`\n적어 둔 계획은 ${md(begin(p))}부터 적용돼요.`:'')+(n?`\n${md(begin(p))} 전 기록 ${n}건은 ${+shift(p,-1).slice(5)}월에 들어가요.`:''):'월급날에 맞추면 다음 월급 전날까지로 계산해요.';
+  $('sMid').hidden=today()===a;$('sMidT').textContent=day1>1?`${md(a)}부터 이미 쓴 돈`:'이번 달에 이미 쓴 돈';
+}
+for(const i of['day','sDay'])$(i).onchange=()=>{if(!db||!live.settings)return drawDay();setDay(+$(i).value);render();drawDay();saveSet()}; // 바로 저장한다. 다른 것을 저장할 때 설정을 다시 읽기 때문이다
 
 // ---- 백업 ----
 // 아니오를 넘기면 되돌릴 수 없는 일을 묻는 창이다. 두 번 누르다가 예가 눌리지 않게 잠깐 기다리고, 처음 자리도 아니오에 둔다
@@ -393,7 +413,8 @@ $('rf').onchange=async()=>{
   let docs;try{docs=HanpunStore.check(JSON.parse(await f.text()))}catch(e){console.error(e);return toast('한푼 백업 파일이 아니거나 내용이 손상됐어요. 지금 기록은 그대로예요.')}
   const n=Object.keys(docs).filter(k=>k.startsWith('entries/')).length;
   if(!await ask(`백업에 있는 기록 ${n}건으로 바꿀까요?\n지금 이 아이디로 적은 기록 ${entries.length}건은 지워져요.`,'바꾸기'))return;
-  if(theme&&!docs['settings/main']?.theme)docs['settings/main']={carry,seen:seen?2:0,setup,...docs['settings/main'],theme}; // 색이 없는 옛 백업이면 지금 색을 그대로 쓴다
+  // 색이나 시작 날짜가 없는 옛 백업이면 지금 것을 그대로 쓴다
+  const was=docs['settings/main'],mine={...(theme&&!was?.theme?{theme}:{}),...(day1>1&&!was?.start?{start:day1}:{})};if(Object.keys(mine).length)docs['settings/main']={carry,seen:seen?2:0,setup,...was,...mine};
   if(broken){try{HanpunStore.recover(docs,slot);jump(slot)}catch(e){fail(e)}return}
   try{await chain;dirty=false;resetForm();db.replace(docs);toast(`기록 ${n}건을 불러왔어요.`)}catch(e){fail(e)}
 };
@@ -411,7 +432,7 @@ async function remove(s){
 let slot=null,mode='enter',locked=false,hidAt=0;
 const AWAY=5*60*1000; // 이만큼 자리를 비웠다 돌아오면 다시 묻는다
 const myName=()=>HanpunStore.list().find(x=>x.slot===slot)?.name||'';
-function showOwner(){const n=myName();$('owner').textContent=n+'의 남은 돈';$('owner').hidden=!n;$('me').textContent=n}
+function showOwner(){const n=myName();$('owner').textContent=n+(n.endsWith('님')?'':'님')+'의 남은 돈';$('owner').hidden=!n;$('me').textContent=n}
 function jump(s){try{sessionStorage.setItem('hanpun:go',s)}catch{}location.reload()}
 function gate(m='enter'){
   mode=m;locked=m==='enter';
@@ -477,13 +498,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.
 addEventListener('pageshow',ev=>{if(ev.persisted&&slot!==null)gate()});
 
 // ---- 스크린샷 ----
-if(typeof HanpunShot!=='undefined'&&$('shPick'))HanpunShot.init({won,int,today,toast,ready:()=>!!db&&!!live.entries&&!locked,entries:()=>entries,
+if(typeof HanpunShot!=='undefined'&&$('shPick'))HanpunShot.init({won,int,today,toast,ready:()=>!!db&&!!live.entries&&!locked,entries:()=>entries,term:mOf,
   // 그 달 계획에 이미 들어 있는 돈. 스크린샷의 같은 돈을 기록으로 또 넣지 않게 견준다
   plan:m=>{const p=planOf(m);return[{name:'한 달 수입',amt:p.salary,income:true},{name:'투자',amt:p.invest},...p.safe,...p.fixed,...p.plus.map(x=>({...x,income:true}))].filter(x=>x.amt)},
   // 한 번에 넣고, 되돌리기도 한 번에 한다. 토스처럼 위에 있던 기록이 위에 오게 차례를 매긴다
   add:async list=>{
     const at=Date.now(),set=Object.fromEntries(list.map((e,i)=>['entries/'+newId(),{...e,at:at+list.length-1-i}]));await chain;await db.bulk(set);
-    if(!list.some(e=>e.date.slice(0,7)===month))go(list[0].date.slice(0,7));
+    if(!list.some(e=>mOf(e.date)===month))go(mOf(list[0].date));
     toast(list.length+'건 추가했어요.',()=>db.bulk({},Object.keys(set)).then(()=>toast('되돌렸어요.'),fail));
   }});
 
@@ -495,7 +516,7 @@ if(window.caches)caches.open('share-hanpun').then(async c=>{
   await caches.delete('share-hanpun');if(l.length){parcel=l;const t=setInterval(()=>{if(!db||!live.entries||!live.plans||locked||document.querySelector('dialog[open]'))return;clearInterval(t);const f=parcel;parcel=null;HanpunShot.open(f)},300)}
 }).catch(e=>console.error(e));
 
-if(typeof HanpunMemo!=='undefined'&&$('memo'))HanpunMemo.init({won,int,toast,calc,day:defDate,month:()=>month,plan:()=>planOf(month),entries:()=>entries,save:takeMemo,
+if(typeof HanpunMemo!=='undefined'&&$('memo'))HanpunMemo.init({won,int,toast,calc,day:defDate,begin,term:mOf,month:()=>month,plan:()=>planOf(month),entries:()=>entries,save:takeMemo,
   flush:()=>{if(dirty)savePlan()},ready:()=>!!db&&!!live.entries&&!!live.plans&&!locked});
 
 // ---- 새 버전: 열어 둔 화면이 옛것이면 새것으로 바꾼다 ----
@@ -532,7 +553,7 @@ if(db){
   const ok=k=>{got[k]=live[k]=true;render();count();if(ready()&&!asked){asked=true;first()}};
   db.collection('plans').onSnapshot(q=>{plans=Object.fromEntries(q.docs.map(d=>{const p=d.data();return[d.id,{...blank(),...p,...(p.safe?{}:{old:true})}]}));ok('plans')});
   db.collection('entries').onSnapshot(q=>{entries=q.docs.map(d=>({...d.data(),id:d.id}));ok('entries')});
-  db.doc('settings/main').onSnapshot(d=>{const v=d.data()||{};carry=v.carry??true;seen=v.seen===2;setup=!!v.setup;theme=v.theme||null;HanpunTheme.use(theme);paint();ok('settings')});
+  db.doc('settings/main').onSnapshot(d=>{const v=d.data()||{};carry=v.carry??true;seen=v.seen===2;setup=!!v.setup;theme=v.theme||null;HanpunTheme.use(theme);paint();setDay(v.start||1);ok('settings');drawDay()});
   db.collection('adjust').onSnapshot(q=>{adj=Object.fromEntries(q.docs.map(d=>[d.id,d.data().way]));ok('adjust')});
   navigator.storage?.persist?.().catch(()=>{});
 }

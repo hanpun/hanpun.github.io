@@ -84,7 +84,10 @@ const HanpunMemo=(()=>{
       if(k){o.bad=true;cut(m,m[1]);return o} // 12월 35일
     }
     if((m=/(^\s*|[([]\s*)(\d{1,2})\s*일(?=[\s)\]:,(]|$)(?!\s*(?:이용|동안|무료|체험|정기권|패스|권))/.exec(t))){
-      const y=ctx.m?ctx.y||ctx.year(ctx.m,1):+ctx.view.slice(0,4),mo=ctx.m||+ctx.view.slice(5),d=+m[2];if(d>=1&&d<=days(y,mo)){o.date=iso(y,mo,d);cut(m,m[1]);return o}
+      let y=ctx.m?ctx.y||ctx.year(ctx.m,1):+ctx.view.slice(0,4),mo=ctx.m||+ctx.view.slice(5);const d=+m[2];
+      // 한 달이 5일부터면 3일은 다음 달 3일이다. 아직 오지 않은 날이면 이 달 3일로 본다
+      if(!ctx.m&&iso(y,mo,d)<ctx.begin(ctx.view)){const u=mo%12+1,v=y+(mo>11);if(iso(v,u,d)<=ctx.today){y=v;mo=u}}
+      if(d>=1&&d<=days(y,mo)){o.date=iso(y,mo,d);cut(m,m[1]);return o}
     }
     if((m=/(^|[\s(])(오늘|어제|그저께|그제|엊그제)(?=[\s),:]|$)/.exec(t))){const x=new Date(now);x.setDate(x.getDate()-(m[2]==='오늘'?0:m[2]==='어제'?1:2));o.date=iso(x.getFullYear(),x.getMonth()+1,x.getDate());cut(m,m[1]);return o}
     if((m=/^\s*(?:(20\d\d|\d\d)\s*년\s*)?(\d{1,2})\s*월(?=[\s:,]|$)/.exec(t))&&+m[2]>=1&&+m[2]<=12){o.mo=+m[2];o.y=m[1]?(+m[1]<100?2000+ +m[1]:+m[1]):0;cut(m)}
@@ -114,9 +117,9 @@ const HanpunMemo=(()=>{
   }
   const OLD=/^\s*([+\-−–])?\s*([\d,]+)\s*원?\s*\(\s*(\d{1,2})월\s*(\d{1,2})일\s*(.*?)\)?\s*$/; // "이 달 기록 복사"로 나오는 모양은 글자 하나 안 바꾸고 그대로 읽는다
 
-  function read(text,{view,plan,entries,calc,now=new Date()}){
-    const ctx={view,y:0,m:0,day:'',last:'',sec:'',book:false,i:0},out=[],aim=[];
-    const base=mo=>{const y=mo?ctx.y&&ctx.m===mo?ctx.y:ctx.year(mo,1):0,k=mo?y+'-'+p2(mo):view,t=iso(now.getFullYear(),now.getMonth()+1,now.getDate());return k===t.slice(0,7)?t:k+'-01'};
+  function read(text,{view,plan,entries,calc,now=new Date(),begin=m=>m+'-01',term=d=>d.slice(0,7)}){
+    const today=iso(now.getFullYear(),now.getMonth()+1,now.getDate()),ctx={view,begin,today,y:0,m:0,day:'',last:'',sec:'',book:false,i:0},out=[],aim=[];
+    const base=mo=>{const y=mo?ctx.y&&ctx.m===mo?ctx.y:ctx.year(mo,1):0,k=mo?y+'-'+p2(mo):view;return k===(mo?today.slice(0,7):term(today))?today:begin(k)};
     const planned=()=>out.some(r=>PLAN.includes(r.kind));
     const push=r=>out.push({flag:'',hard:false,date:'',name:'',...r});
     const seen=(src,name,v,sign,d,t,extra={})=>{
@@ -325,7 +328,7 @@ const HanpunMemo=(()=>{
   }
   function open(text){
     if(busy||!app.ready())return;app.flush();
-    const r=read(text,{view:app.month(),plan:app.plan(),entries:app.entries(),calc:app.calc});rows=r.rows;targets=r.targets;
+    const r=read(text,{view:app.month(),plan:app.plan(),entries:app.entries(),calc:app.calc,begin:app.begin,term:app.term});rows=r.rows;targets=r.targets;
     if(!rows.length)return app.toast('금액이 있는 줄을 찾지 못했어요.');
     draw();$('memo').showModal();$('memo').scrollTop=0;$('mmT').focus({preventScroll:true});
   }

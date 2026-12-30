@@ -16,8 +16,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
-<link rel="stylesheet" href="./style.css?v=11">
-<script src="./theme.js?v=11"></script>
+<link rel="stylesheet" href="./style.css?v=12">
+<script src="./theme.js?v=12"></script>
 </head>
 <body>
 <p id="note" role="status" hidden></p>
@@ -100,6 +100,7 @@
 
 <dialog id="set" aria-labelledby="setT">
   <div class="hd"><h2 id="setT" tabindex="-1">설정</h2><button class="x" id="setX" type="button" aria-label="설정 닫기">×</button></div>
+  <section><h3 id="lDay">한 달 시작 날짜</h3><select id="day" aria-labelledby="lDay"></select><p id="dayP" role="status"></p></section>
   <section><h3>색</h3>
     <div class="pal"><span id="lBg">배경색</span><label class="own"><input type="color" id="cBg" aria-label="배경색 직접 고르기"><i></i>직접 고르기</label></div>
     <div class="sw" id="swBg" role="group" aria-labelledby="lBg"></div>
@@ -134,12 +135,13 @@
   <form id="sf" autocomplete="off">
     <h3>들어오는 돈</h3>
     <div class="sr"><label for="sIn">한 달 수입<small>월급, 알바비, 용돈</small></label><textarea rows="1" id="sIn" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
+    <div class="sr"><label for="sDay">한 달 시작 날짜<small>월급날에 맞춰요</small></label><select id="sDay"></select></div>
     <h3>매달 나가는 돈</h3>
     <div id="sFix"></div>
     <h3>모으는 돈</h3>
     <div class="sr"><label for="sSafe">적금·청약<small>매달 꼭 모으는 돈</small></label><textarea rows="1" id="sSafe" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
     <div class="sr"><label for="sSave">투자<small>주식, 펀드 등</small></label><textarea rows="1" id="sSave" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
-    <div id="sMid"><h3>이번 달에 이미 쓴 돈</h3>
+    <div id="sMid"><h3 id="sMidT">이번 달에 이미 쓴 돈</h3>
     <div class="sr"><label for="sUsed">생활비로 쓴 돈<small>위 고정비는 빼고, 모르면 비워 두세요</small></label><textarea rows="1" id="sUsed" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div></div>
     <div id="sTotal"><p><span>한 달 용돈</span><b id="sOut" class="num">0원</b></p>
       <div class="acts"><button class="go" type="submit">이대로 시작</button><button id="sNo" type="button">나중에</button></div></div>
@@ -166,9 +168,9 @@
 </dialog>
 <div id="toast" role="status" popover="manual" hidden><span></span><button hidden>되돌리기</button></div>
 <noscript><p class="band">이 가계부는 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
-<script src="./store.js?v=11"></script>
-<script src="./shot.js?v=11"></script>
-<script src="./memo.js?v=11"></script>
-<script src="./app.js?v=11"></script>
+<script src="./store.js?v=12"></script>
+<script src="./shot.js?v=12"></script>
+<script src="./memo.js?v=12"></script>
+<script src="./app.js?v=12"></script>
 </body>
 </html>

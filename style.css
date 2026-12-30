@@ -23,12 +23,12 @@ textarea{resize:none}#paste{height:130px;padding:10px 12px;resize:vertical}
 input.money,.ln.money{text-align:right;font-family:var(--f);font-variant-numeric:tabular-nums}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .nav{display:flex;align-items:center;gap:4px}
-.nav b{font-weight:500;min-width:7.2em;text-align:center}
+.nav b{font-weight:500;min-width:7.2em;text-align:center}#mon small{display:block;font-size:13px;font-weight:400;line-height:1.25;color:var(--soft);white-space:nowrap}
 .nav button{width:44px;padding:0;font-size:20px}
 #bal{font-size:clamp(52px,11vw,104px);font-weight:300;line-height:1.05;letter-spacing:-.03em;margin-top:6px}
 #bal small{font-size:.36em;letter-spacing:0;margin-left:.12em}
 #bal.neg{color:var(--rose)}
-#say{color:var(--soft);margin-top:6px}
+#say{color:var(--soft);margin-top:6px;white-space:pre-line}
 #chart{display:block;width:100%;height:clamp(180px,26vw,280px);margin-top:14px;overflow:visible}
 #chart text{font:13px var(--f);fill:var(--soft)}
 #sum{display:flex;flex-wrap:wrap;gap:10px 32px;margin:16px 0 0}
@@ -170,7 +170,7 @@ button.file{position:relative;overflow:hidden}
 #set section{padding:18px 0 20px;border-top:1px solid var(--line)}#set section:first-of-type{border-top:0;padding-top:4px}
 #set h3{margin:0 0 6px;font-size:17px;color:var(--ink)}#set p{color:var(--soft);font-size:15px}
 #set .acts{flex-wrap:wrap;margin-top:12px}#set .acts button{flex:1 1 auto;min-height:48px}
-#bkAt{margin-top:10px}#set .more{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 12px;padding-bottom:0}
+#bkAt,#dayP{margin-top:10px}#dayP{white-space:pre-line}#set .more{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 12px;padding-bottom:0}
 .pal{display:flex;justify-content:space-between;align-items:center;color:var(--soft);font-size:15px}
 .own{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding-left:10px;cursor:pointer;color:var(--ink)}
 .own input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0}

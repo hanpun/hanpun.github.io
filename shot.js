@@ -546,7 +546,7 @@ const HanpunShot=(()=>{
     if(head)$('shP').textContent=head;else if(rows.length>5)$('shP').textContent=n?`새로 넣을 ${n}건, 합계 ${s<0?'−':'+'}${app.won(Math.abs(s))}원`:'새로 넣을 기록이 없어요.';
   }
   // 읽은 것을 이미 있는 기록과 하나씩 짝지어 새것만 고른다
-  function compare(items,entries,today,plan=()=>[]){
+  function compare(items,entries,today,plan=()=>[],term=d=>d.slice(0,7)){
     let last='';const out=items.map(x=>{const r={...x,noDate:!x.date,date:x.date||x.chain&&last||today};last=r.date;return r}),pool=entries.slice();
     // 이어지지 않은 사진끼리 똑같은 기록이 있으면 겹쳐 찍힌 것으로 본다
     const seen=new Set();out.forEach((x,i)=>{if(!x.chain||x.noDate)return;const j=out.findIndex((y,k)=>k<i&&y.chain<x.chain&&!seen.has(k)&&!y.noDate&&same(x,y));if(j>=0){seen.add(j);x.twice=true}});
@@ -556,7 +556,7 @@ const HanpunShot=(()=>{
     // 달력으로 하루 합계를 넣어 둔 날은 그 안에 이미 들어 있다
     out.forEach(x=>{if(x.on&&!x.income&&!odd(x)&&entries.some(e=>e.date===x.date&&lump(e.name))){x.on=false;x.lump=true}});
     // 한 달 계획에 적은 월세나 월급은 용돈에서 이미 계산했으니, 기록으로 또 넣으면 두 번 계산된다
-    const used={};out.forEach(x=>{if(!x.on)return;const m=x.date.slice(0,7),l=used[m]??=plan(m).slice(),i=l.findIndex(p=>p.amt===x.amt&&!!p.income===!!x.income);if(i>=0){x.plan=l[i].name||'이름 없음';x.on=false;l.splice(i,1)}});
+    const used={};out.forEach(x=>{if(!x.on)return;const m=term(x.date),l=used[m]??=plan(m).slice(),i=l.findIndex(p=>p.amt===x.amt&&!!p.income===!!x.income);if(i>=0){x.plan=l[i].name||'이름 없음';x.on=false;l.splice(i,1)}});
     // 내 계좌끼리 옮긴 돈: 같은 날 같은 금액이 나가고 들어오면 남은 돈은 그대로다
     out.forEach(x=>{if(!x.on||x.income||x.noDate)return;const y=out.find(y=>y.on&&y.income&&y.amt===x.amt&&y.date===x.date);if(y){x.on=y.on=false;x.pair=y.pair=true}});
     return out;
@@ -600,9 +600,9 @@ const HanpunShot=(()=>{
     L.forEach(q=>{const m=mine(q.date);q.kept=L.length>1&&m>=q.about-5000&&m<q.about+1e4;if(q.kept)q.out=m;r-=q.out});
     for(const q of[...L].sort((a,b)=>a.kept-b.kept||b.date.localeCompare(a.date))){const d=Math.max(q.about-5000-q.out,Math.min(q.about+9999-q.out,r));q.out+=d;r-=d}
   }
-  function matchDays(cals,entries,plan=()=>[]){
-    const out=[],sum=d=>entries.reduce((s,e)=>s+(e.date===d&&!e.income?e.amt:0),0);for(const cal of cals){settle(cal,sum);const alone=cal.ok&&cal.cells.filter(q=>q.about).length<2,l=plan(`${cal.y}-${p2(cal.m)}`).filter(p=>!p.income);
-      for(const q of cal.cells){const mine=sum(q.date),d=q.out-mine,i=d>0?l.findIndex(p=>p.amt===d):-1,r={date:q.date,toss:q.out,mine,amt:Math.abs(d),d,cal,src:cal.src,name:LUMP[cal.src],income:false,about:alone?0:q.about||0,mix:d>0&&entries.some(e=>e.date===q.date&&lump(e.name)&&e.name!==LUMP[cal.src]),unsure:q.unsure,crop:q.crop,on:d>0,had:entries.filter(e=>e.date===q.date&&!e.income)};if(i>=0){r.plan=l[i].name||'이름 없음';r.on=false;l.splice(i,1)}if(r.mix)r.on=false;r.blind=!!q.unsure&&!q.out&&!mine;out.push(r)}} // blind: 글자는 있는데 끝내 못 읽은 날
+  function matchDays(cals,entries,plan=()=>[],term=d=>d.slice(0,7)){
+    const out=[],used={},sum=d=>entries.reduce((s,e)=>s+(e.date===d&&!e.income?e.amt:0),0);for(const cal of cals){settle(cal,sum);const alone=cal.ok&&cal.cells.filter(q=>q.about).length<2;
+      for(const q of cal.cells){const m=term(q.date),l=used[m]??=plan(m).filter(p=>!p.income),mine=sum(q.date),d=q.out-mine,i=d>0?l.findIndex(p=>p.amt===d):-1,r={date:q.date,toss:q.out,mine,amt:Math.abs(d),d,cal,src:cal.src,name:LUMP[cal.src],income:false,about:alone?0:q.about||0,mix:d>0&&entries.some(e=>e.date===q.date&&lump(e.name)&&e.name!==LUMP[cal.src]),unsure:q.unsure,crop:q.crop,on:d>0,had:entries.filter(e=>e.date===q.date&&!e.income)};if(i>=0){r.plan=l[i].name||'이름 없음';r.on=false;l.splice(i,1)}if(r.mix)r.on=false;r.blind=!!q.unsure&&!q.out&&!mine;out.push(r)}} // blind: 글자는 있는데 끝내 못 읽은 날
     return out.sort((a,b)=>b.date.localeCompare(a.date));
   }
   function drawDays(cals,all,planned,left){
@@ -650,8 +650,8 @@ const HanpunShot=(()=>{
       if(r.cals.length){
         // 같은 달 달력이 여러 장이면 두 번 더해지지 않게, 검산이 맞은 한 장만 쓴다
         const cals=[];for(const c of[...r.cals].sort((a,b)=>!!b.ok-!!a.ok))if(!cals.some(x=>x.y===c.y&&x.m===c.m))cals.push(c);
-        drawDays(cals,matchDays(cals,app.entries(),app.plan),cals.some(c=>app.plan(`${c.y}-${p2(c.m)}`).some(p=>!p.income)),r.cals.length>cals.length);return pics()}
-      rows=compare(r.items,app.entries(),app.today(),app.plan);
+        drawDays(cals,matchDays(cals,app.entries(),app.plan,app.term),[...new Set(cals.flatMap(c=>c.cells.map(q=>app.term(q.date))))].some(m=>app.plan(m).some(p=>!p.income)),r.cals.length>cals.length);return pics()}
+      rows=compare(r.items,app.entries(),app.today(),app.plan,app.term);
       $('shT').textContent=rows.length?`${rows.length}건을 읽었어요`:'금액을 찾지 못했어요';
       $('shP').textContent=rows.length?'금액과 날짜가 사진과 같은지 보고 추가를 누르세요. 틀린 곳은 바로 고칠 수 있어요.':'금액이 보이게 다시 찍거나, 직접 적어 주세요.';
       // 이어지지 않는 사진 사이에는 못 찍은 기록이 있을 수 있다

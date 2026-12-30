@@ -21,7 +21,7 @@ const HanpunStore=(()=>{
       if(kind==='entries'){need(day(d.date)&&d.amt>0,path);out[path]={date:d.date,name:text(d.name,path),amt:won(d.amt,path),income:d.income===true,at:Number.isFinite(d.at)?d.at:0}}
       else if(kind==='plans'){need(day(id+'-01'),path);out[path]={...Object.fromEntries(['salary','invest','lunchPrice','lunchDays','lunchPoint'].map(k=>[k,won(d[k]??0,path+' '+k)])),fixed:rows(d.fixed??[],path),plus:rows(d.plus??[],path),...(d.safe===undefined?{}:{safe:rows(d.safe,path)})}} // safe가 없으면 적금과 투자를 한 칸에 적던 때의 계획이다
       else if(kind==='adjust'){need(day(id+'-01')&&['carry','spread','invest'].includes(d.way),path);out[path]={way:d.way}}
-      else if(path==='settings/main')out[path]={carry:d.carry!==false,seen:d.seen===2?2:0,setup:d.setup===true,...(theme(d.theme)?{theme:theme(d.theme)}:{})};
+      else if(path==='settings/main')out[path]={carry:d.carry!==false,seen:d.seen===2?2:0,setup:d.setup===true,...(Number.isInteger(d.start)&&d.start>0&&d.start<32?{start:d.start}:{}),...(theme(d.theme)?{theme:theme(d.theme)}:{})};
       else need(false,path);
     }
     return out;
