@@ -23,7 +23,7 @@ let draft=blank(),shown='',dirty=false,chain=Promise.resolve();
 const lunch=p=>Math.max(0,p.lunchPrice*p.lunchDays-p.lunchPoint);
 const add=a=>a.reduce((s,x)=>s+(x.amt||0),0);
 const calc=p=>{const fixed=lunch(p)+add(p.fixed),free=p.salary-p.invest-fixed,plus=add(p.plus);return{fixed,free,plus,allow:free+plus}};
-const planId=m=>{const k=Object.keys(plans).sort();return k.filter(x=>x<=m).pop()||k[0]};
+const planId=m=>{const k=Object.keys(plans).sort();return k.filter(x=>x<=m).pop()};
 const planOf=m=>dirty&&m===month?draft:plans[planId(m)]||blank();
 const of=m=>entries.filter(e=>e.date.slice(0,7)===m);
 const flow=m=>of(m).reduce((s,e)=>s+(e.income?e.amt:-e.amt),0);
@@ -57,8 +57,11 @@ function render(){
   }
   $('bal').innerHTML=won(bal)+'<small>원</small>';$('bal').className='num'+(bal<0?' neg':'');
   const out=add(list.filter(e=>!e.income)),inc=add(list.filter(e=>e.income));
+  const ps=Object.keys(plans).sort(),early=!dirty&&month<ps[0]; // 가계부를 시작하기 전 달
   const left=month===t.slice(0,7)?days(month)-+t.slice(8)+1:0;
-  $('say').textContent=!Object.keys(plans).length&&!dirty?'아래 한 달 계획에 수입과 고정비를 적으면 용돈이 계산돼요.'
+  $('say').textContent=!ps.length&&!dirty?'아래 한 달 계획에 수입과 고정비를 적으면 용돈이 계산돼요.'
+    :early?list.length?'한 달 계획을 적으면 남은 돈이 계산돼요.':`${+ps[0].slice(5)}월부터 시작한 가계부예요.`
+    :L.allow<0?`한 달 계획이 ${won(-L.allow)}원 모자라요. 수입과 나가는 돈을 확인해 주세요.`
     :bal<0?'쓸 수 있는 돈보다 '+won(-bal)+'원 더 썼어요.'
     :left?'이번 달 '+left+'일 남았어요. 하루 '+won(Math.floor(bal/left))+'원씩 쓸 수 있어요.':'이 달에 남은 돈이에요.';
   $('sum').innerHTML=[['한 달 용돈',L.allow],L.over?['지난달에서 넘어온 돈',L.over]:0,L.moved?['저축에서 옮긴 돈',L.moved]:0,L.later?[L.later>0?'뒤로 미룬 돈':'나눠 빼는 돈',L.later]:0,['쓴 돈',out],inc?['들어온 돈',inc]:0].filter(Boolean)
@@ -93,13 +96,13 @@ function drawList(list){
   }).join('')||'<p class="none">이 달에는 아직 기록이 없어요.</p>';
   if($('delAll'))$('delAll').hidden=!list.length;
 }
-const line=(k,x,i)=>`<div class="pl"><textarea rows="1" id="${k}N${i}" data-k="${k}" data-i="${i}" data-p="name" maxlength="40" placeholder="${k==='plus'?'예: 페이백':'항목 이름'}" aria-label="항목 이름" class="ln" enterkeyhint="next">${esc(x.name)}</textarea><textarea rows="1" id="${k}A${i}" class="ln money" inputmode="numeric" data-k="${k}" data-i="${i}" data-p="amt" aria-label="${esc(x.name||'항목')} 금액" enterkeyhint="next">${won(x.amt)}</textarea><button class="x" data-rm="${k}" data-i="${i}" aria-label="${esc(x.name||'항목')} 삭제">×</button></div>`;
+const line=(k,x,i)=>`<div class="pl"><textarea rows="1" id="${k}N${i}" data-k="${k}" data-i="${i}" data-p="name" maxlength="40" placeholder="${k==='plus'?'예: 페이백':'항목 이름'}" aria-label="항목 이름" class="ln" enterkeyhint="next">${esc(x.name)}</textarea><textarea rows="1" id="${k}A${i}" class="ln money" data-k="${k}" data-i="${i}" data-p="amt" aria-label="${esc(x.name||'항목')} 금액" placeholder="0" enterkeyhint="next">${x.amt?won(x.amt):''}</textarea><button class="x" data-rm="${k}" data-i="${i}" aria-label="${esc(x.name||'항목')} 삭제">×</button></div>`;
 function drawPlan(force){
   const src=plans[planId(month)]||blank(),sig=month+JSON.stringify(src);
   const busy=dirty||($('plan').contains(document.activeElement)&&shown.slice(0,7)===month);
   if(force||(!busy&&sig!==shown)){
     if(!force){draft=structuredClone(src);shown=sig}
-    for(const i in F)$(i).value=won(draft[F[i]]);
+    for(const i in F)$(i).value=draft[F[i]]?won(draft[F[i]]):'';
     for(const k of['fixed','plus'])$(k).innerHTML=draft[k].map((x,i)=>line(k,x,i)).join('');
   }
   const c=calc(draft),tot=Math.max(draft.salary,draft.invest+c.fixed,1);
@@ -109,14 +112,15 @@ function drawPlan(force){
   const raw=draft.lunchPrice*draft.lunchDays;
   $('lres').textContent=`${won(raw)}원에서 포인트 ${won(draft.lunchPoint)}원을 빼면 ${won(lunch(draft))}원이 나가요.`;
   $('twice').hidden=!(lunch(draft)&&draft.fixed.some(x=>x.amt&&/점심/.test(x.name)));
-  $('from').textContent=`지금 보는 ${+month.slice(5)}월과 그다음 달에 적용돼요. 지난 달은 바뀌지 않아요.`;
+  const nx=Object.keys(plans).sort().find(k=>k>month);
+  $('from').textContent=nx?`지금 보는 ${+month.slice(5)}월 계획이에요. ${+nx.slice(5)}월은 따로 적은 계획으로 계산돼요.`:`지금 보는 ${+month.slice(5)}월과 그다음 달에 적용돼요. 지난 달은 바뀌지 않아요.`;
   $('carry').checked=carry;
   document.querySelectorAll('#plan input,#plan button').forEach(e=>e.disabled=!(live.plans&&live.settings));
   $('save').disabled=!db||sending;
 }
 function draw(){
   const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W||!ready())return;
-  const n=days(month),t=today(),list=of(month),start=led(month).start;
+  const n=days(month),t=today(),list=of(month),L=led(month),start=L.start,from=start===L.allow?'한 달 용돈':'용돈과 넘어온 돈';
   const last=Math.max(...list.map(e=>+e.date.slice(8)),1),cur=t.slice(0,7);
   const end=month<cur?n:month===cur?Math.max(last,+t.slice(8)):last;
   const by=Array(n+1).fill(0);list.forEach(e=>by[+e.date.slice(8)]+=e.income?e.amt:-e.amt);
@@ -127,7 +131,7 @@ function draw(){
   let h=`<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}"><stop offset="${q}" style="stop-color:var(--ink)"/><stop offset="${q}" style="stop-color:var(--rose)"/></linearGradient></defs>
   <path d="${p}V${z}H0Z" fill="url(#g)" opacity=".13"/><path d="M0 ${z}H${W}" style="stroke:var(--dusk)" stroke-dasharray="3 5"/>
   <path d="${p}" fill="none" stroke="url(#g)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x(end)}" cy="${y(v[end])}" r="5" style="fill:var(--${v[end]<0?'rose':'ink'})"/>
-  <text x="0" y="${y(start)-9}">시작 ${won(start)}원</text>`;
+  <text x="0" y="${y(start)-9}">${from} ${won(start)}원</text>`;
   h+=[1,10,20,n].map(d=>`<text x="${x(d-.5)}" y="${H-4}" text-anchor="${d===1?'start':d===n?'end':'middle'}">${d}일</text>`).join('');
   if(big&&hi>lo&&big.amt/(hi-lo)>.15){const d=+big.date.slice(8);h+=`<text id="big" x="${x(d-.5)+9}" y="${y(v[d-1])+14}" style="fill:var(--ink)">${esc(big.name)} −${won(big.amt)}</text>`}
   s.innerHTML=h;
@@ -189,12 +193,21 @@ if($('delAll'))$('delAll').onclick=async()=>{
   const back=Object.fromEntries(list.map(({id,...d})=>['entries/'+id,d]));
   db.bulk({},Object.keys(back)).then(()=>toast(`${mm} 기록 ${list.length}건을 삭제했어요.`,()=>db.bulk(back).then(()=>toast('되돌렸어요.'),fail)),fail);
 };
+// 글자 키보드는 숫자를 넣고 나서 커서를 옮긴다. 그 전에 쉼표를 찍으면 커서가 밀려 금액이 틀어지므로 다 들어간 다음에 찍는다
+let typing=null;
+function comma(el){
+  if(el===typing||!el.classList?.contains('money'))return;
+  const v=el.value,s=/\d/.test(v)?won(int(v)):'';if(s===v)return;
+  let k=v.slice(el.selectionStart).replace(/\D/g,'').length,i=s.length;el.value=s;
+  while(k>0&&i>0)if(/\d/.test(s[--i]))k--;
+  if(document.activeElement===el)el.setSelectionRange(i,i);
+}
+document.addEventListener('compositionstart',ev=>{typing=ev.target});
+document.addEventListener('compositionend',ev=>{typing=null;setTimeout(comma,0,ev.target)});
+document.addEventListener('focusout',ev=>{typing=null;comma(ev.target)});
 document.addEventListener('input',ev=>{
   const el=ev.target;
-  if(el.classList.contains('money')){
-    const r=el.value.slice(el.selectionStart).replace(/\D/g,'').length,s=el.value.replace(/\D/g,'')?won(int(el.value)):'';
-    el.value=s;let i=s.length,k=r;while(k>0&&i>0)if(/\d/.test(s[--i]))k--;el.setSelectionRange(i,i);
-  }
+  if(el.classList.contains('money'))setTimeout(comma,0,el);
   if(!$('plan').contains(el)||el.id==='carry')return;
   if(F[el.id])draft[F[el.id]]=int(el.value);
   else if(el.dataset.k)draft[el.dataset.k][el.dataset.i][el.dataset.p]=el.dataset.p==='amt'?int(el.value):el.value;
@@ -285,7 +298,7 @@ $('copy').onclick=()=>{
 
 // ---- 첫 설정 ----
 const presets=[['월세',''],['관리비',''],['공과금','전기, 가스, 수도'],['통신비',''],['교통비',''],['구독','넷플릭스, 음악 등']];
-$('sFix').innerHTML=presets.map(([n,d],i)=>`<div class="sr"><label for="sF${i}">${n}${d?`<small>${d}</small>`:''}</label><textarea rows="1" id="sF${i}" class="ln money" inputmode="numeric" placeholder="0" enterkeyhint="next"></textarea></div>`).join('');
+$('sFix').innerHTML=presets.map(([n,d],i)=>`<div class="sr"><label for="sF${i}">${n}${d?`<small>${d}</small>`:''}</label><textarea rows="1" id="sF${i}" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>`).join('');
 const setupPlan=()=>({...blank(),salary:int($('sIn').value),invest:int($('sSave').value),fixed:presets.map(([name],i)=>({name,amt:int($('sF'+i).value)})).filter(x=>x.amt)});
 function setupSum(){const n=calc(setupPlan()).allow;$('sOut').textContent=won(n)+'원'}
 $('sf').addEventListener('input',setupSum);

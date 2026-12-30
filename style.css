@@ -152,6 +152,10 @@ button.file{position:relative;overflow:hidden}
 .mm.off summary{color:var(--soft)}.mm .flag{color:var(--rose);font-size:14px;margin:0 0 6px}.mm .flag.soft{color:var(--soft)}
 .mm .src{font-size:13px;margin:0;overflow-wrap:anywhere}.mm .two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.mm .two+.two{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}.mm select{padding:0 6px}.mm .two label{display:block;font-size:14px;color:var(--soft);margin:8px 0 5px}.mm input[type=date]{padding:0 8px}
 .mm[open]{padding-bottom:14px}
+.tree,.tree+.tree{margin-top:0;border-top:1px solid var(--line)}#shList>.tree:first-child{margin-top:14px}.tree summary{display:flex;align-items:center;gap:10px;list-style:none}.tree>summary{color:var(--ink);font-size:16px;padding:0;min-height:54px}.tree summary::-webkit-details-marker{display:none}
+.tree summary::before{content:"";flex:none;border:5px solid transparent;border-left:7px solid var(--soft);border-right:0;transition:transform .15s}.tree[open]>summary::before,.tree [open]>summary::before{transform:rotate(90deg)}.tree summary>span{flex:1;min-width:0}.tree summary .num{white-space:nowrap}
+.tree .kids{margin-left:3px;padding-left:14px;border-left:1px solid var(--line)}.tree>.kids{margin-bottom:14px}.tree .mm:first-child{border-top:0}.tree .mm>.kids{padding-top:4px}.tree .hot{color:var(--rose)}.tree dl{display:grid;grid-template-columns:1fr auto;gap:4px 14px;margin:10px 0 0;font-size:15px}.tree dt{overflow-wrap:anywhere}.tree dd{margin:0}.tree .kids .flag{margin-top:8px}
+@media(prefers-reduced-motion:reduce){.tree summary::before{transition:none}}
 #mmActs{position:sticky;bottom:-24px;background:var(--band);margin:14px -20px -24px;padding:12px 20px 20px;border-top:1px solid var(--line)}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}.hd h2{margin:0}
 #up{background:var(--btn);color:var(--onBtn);padding:6px max(5vw,16px);display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}#up button{background:none;border:1px solid;font-weight:700;white-space:nowrap;flex:none}

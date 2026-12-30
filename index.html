@@ -16,8 +16,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
-<link rel="stylesheet" href="./style.css?v=7">
-<script src="./theme.js?v=7"></script>
+<link rel="stylesheet" href="./style.css?v=8">
+<script src="./theme.js?v=8"></script>
 </head>
 <body>
 <p id="note" role="status" hidden></p>
@@ -38,7 +38,7 @@
     <button id="shPick" type="button">스크린샷 불러오기</button><input type="file" id="shFile" accept="image/*" multiple aria-label="스크린샷 고르기" hidden>
     <p class="res" id="shTip">토스나 은행 달력 한 장이면 한 달을 비교해요.</p>
     <div class="seg"><label><input type="radio" name="k" id="kOut" checked><span>쓴 돈</span></label><label><input type="radio" name="k" id="kIn"><span>들어온 돈</span></label></div>
-    <label for="amt">금액 (원)</label><textarea rows="1" id="amt" class="ln money" inputmode="numeric" placeholder="0" enterkeyhint="next"></textarea>
+    <label for="amt">금액 (원)</label><textarea rows="1" id="amt" class="ln money" placeholder="0" enterkeyhint="next"></textarea>
     <div class="two"><div><label for="nm">내용</label><textarea rows="1" id="nm" maxlength="60" placeholder="예: 커피" class="ln" enterkeyhint="done"></textarea></div>
     <div><label for="dt">날짜</label><input id="dt" type="date"></div></div>
     <div class="acts"><button class="go" id="save">추가</button><button type="button" id="cancel" hidden>취소</button></div>
@@ -71,8 +71,8 @@
     <p id="moved" hidden></p>
     <label class="chk"><input type="checkbox" id="carry"><span>남거나 모자란 돈을 다음 달로 넘기기</span></label>
     <h3>수입과 저축</h3>
-    <div class="pl"><span>한 달 수입</span><textarea rows="1" id="salary" class="ln money" inputmode="numeric" aria-label="한 달 수입" enterkeyhint="next"></textarea></div>
-    <div class="pl"><span>저축·투자</span><textarea rows="1" id="invest" class="ln money" inputmode="numeric" aria-label="저축과 투자" enterkeyhint="next"></textarea></div>
+    <div class="pl"><span>한 달 수입</span><textarea rows="1" id="salary" class="ln money" placeholder="0" aria-label="한 달 수입" enterkeyhint="next"></textarea></div>
+    <div class="pl"><span>저축·투자</span><textarea rows="1" id="invest" class="ln money" placeholder="0" aria-label="저축과 투자" enterkeyhint="next"></textarea></div>
     <h3>매달 나가는 돈</h3>
     <div id="fixed"></div><p class="tell" id="twice" role="status" hidden>점심값이 아래 계산에도 있어서 두 번 빠져요. 하나만 남겨 주세요.</p><button data-add="fixed">항목 추가</button>
     <h3>돌려받는 돈</h3>
@@ -80,9 +80,9 @@
     <div id="plus"></div><button data-add="plus">항목 추가</button>
     <details id="lunch"><summary>점심값 계산 (한 끼 × 일수)</summary>
     <div class="lunch">
-      <div><label class="lab" for="lp">한 끼</label><textarea rows="1" id="lp" class="ln money" inputmode="numeric" enterkeyhint="next"></textarea></div>
-      <div><label class="lab" for="ld">일수</label><textarea rows="1" id="ld" class="ln money" inputmode="numeric" enterkeyhint="next"></textarea></div>
-      <div><label class="lab" for="lpt">식비 지원</label><textarea rows="1" id="lpt" class="ln money" inputmode="numeric" enterkeyhint="next"></textarea></div>
+      <div><label class="lab" for="lp">한 끼</label><textarea rows="1" id="lp" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
+      <div><label class="lab" for="ld">일수</label><textarea rows="1" id="ld" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
+      <div><label class="lab" for="lpt">식비 지원</label><textarea rows="1" id="lpt" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
     </div>
     <p class="res" id="lres"></p>
     </details>
@@ -127,13 +127,13 @@
   <p>아는 것만 적으세요. 계산은 알아서 하고, 나중에 언제든 고칠 수 있어요.</p>
   <form id="sf" autocomplete="off">
     <h3>들어오는 돈</h3>
-    <div class="sr"><label for="sIn">한 달 수입<small>월급, 알바비, 용돈</small></label><textarea rows="1" id="sIn" class="ln money" inputmode="numeric" placeholder="0" enterkeyhint="next"></textarea></div>
+    <div class="sr"><label for="sIn">한 달 수입<small>월급, 알바비, 용돈</small></label><textarea rows="1" id="sIn" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
     <h3>매달 나가는 돈</h3>
     <div id="sFix"></div>
     <h3>모으는 돈</h3>
-    <div class="sr"><label for="sSave">저축·투자</label><textarea rows="1" id="sSave" class="ln money" inputmode="numeric" placeholder="0" enterkeyhint="next"></textarea></div>
+    <div class="sr"><label for="sSave">저축·투자</label><textarea rows="1" id="sSave" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
     <div id="sMid"><h3>이번 달에 이미 쓴 돈</h3>
-    <div class="sr"><label for="sUsed">생활비로 쓴 돈<small>위 고정비는 빼고, 모르면 비워 두세요</small></label><textarea rows="1" id="sUsed" class="ln money" inputmode="numeric" placeholder="0" enterkeyhint="next"></textarea></div></div>
+    <div class="sr"><label for="sUsed">생활비로 쓴 돈<small>위 고정비는 빼고, 모르면 비워 두세요</small></label><textarea rows="1" id="sUsed" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div></div>
     <div id="sTotal"><p><span>한 달 용돈</span><b id="sOut" class="num">0원</b></p>
       <div class="acts"><button class="go" type="submit">이대로 시작</button><button id="sNo" type="button">나중에</button></div></div>
   </form>
@@ -159,9 +159,9 @@
 </dialog>
 <div id="toast" role="status" popover="manual" hidden><span></span><button hidden>되돌리기</button></div>
 <noscript><p class="band">이 가계부는 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
-<script src="./store.js?v=7"></script>
-<script src="./shot.js?v=7"></script>
-<script src="./memo.js?v=7"></script>
-<script src="./app.js?v=7"></script>
+<script src="./store.js?v=8"></script>
+<script src="./shot.js?v=8"></script>
+<script src="./memo.js?v=8"></script>
+<script src="./app.js?v=8"></script>
 </body>
 </html>

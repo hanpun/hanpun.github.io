@@ -211,6 +211,8 @@ const HanpunShot=(()=>{
     const b=mid(sl),a=mid(p.map(q=>q[1]-b*q[0])),col=w=>{const c=Math.round((mx(w)-a)/b);return b>0&&c>=0&&c<7&&Math.abs(mx(w)-a-b*c)<b*.45?c:-1};
     // "100만"처럼 만 원 아래를 줄여 적은 금액. 정확한 금액은 총액에서 거꾸로 구한다
     const brief=s=>{const m=s.match(/^\D{0,2}(\d[\d.,]{0,6})만/);return m?digits(m[1])*1e4:0};
+    // 작은 글씨의 7은 "/"로 읽히곤 한다: "-/600"은 -7,600
+    const cash=s=>{const m=s.match(/^[^\d+]*?[\/|][.,]?(\d{3}(?:[.,]+\d{3})*)(?!\d)/);return m?+('7'+m[1].replace(/\D/g,'')):digits(s)};
     let mo=0,yr=0,total=null,plain=null,signs=0;
     for(const l of ls.slice(0,wi)){const m=l.w.map(w=>w.t).join('').match(/(?:(20\d\d)\D?)?(\d{1,2})월(?!\d{1,2}일)/);if(!mo&&m&&+m[2]>0&&+m[2]<13){mo=+m[2];yr=+m[1]||0}const t=l.w.find(w=>/^[-−–—]\d[\d.,/]{2,}[원윈웬왼]?$/.test(w.t));if(t&&total===null)total=digits(t.t);
       for(const w of l.w){const u=w.t.match(/^[^\d\-−–—+]?(\d{1,3}(?:[.,]+\d{3})+)[원윈웬왼]?\D{0,2}$/);if(u&&(!plain||w.y1-w.y0>plain.h))plain={h:w.y1-w.y0,v:digits(u[1])}}}
@@ -237,39 +239,47 @@ const HanpunShot=(()=>{
     const{y,m,k}=best,iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),cells=[],last=iso(now);let lost=false;
     rows.forEach(r=>{for(let c=0;c<7;c++){const d=day(y,m,k+at(r),c);if(d.getMonth()===m-1&&iso(d)<=last)cells.push({date:iso(d),out:0,x:a+b*c,y:r.y})}
       for(const l of r.amts){if(my(l)-r.y>P*.95){lost=true;continue}const by={};l.w.forEach(w=>{const c=col(w),t=text(w);if(c>=0&&/[\d+\-−–—만]/.test(t))by[c]=(by[c]||'')+t});
-        for(const c in by){const q=cells.find(q=>q.y===r.y&&Math.abs(q.x-a-b*c)<1),s=brief(by[c]),v=s||digits(by[c]);if(/^[-−–—+]/.test(by[c]))signs++;if(q&&v&&!/^\+/.test(by[c])){if(q.out)q.odd=true;q.out=v;if(s)q.about=s}}}});
+        for(const c in by){const q=cells.find(q=>q.y===r.y&&Math.abs(q.x-a-b*c)<1),s=brief(by[c]),v=s||cash(by[c]);if(/^[-−–—+]/.test(by[c]))signs++;if(q&&v&&!/^\+/.test(by[c])){if(q.out)q.odd=true;q.out=v;if(s)q.about=s}}}});
     const end=iso(new Date(y,m,0));
-    return{y,m,total,src:signed||signs>1?'토스':'은행',brief,P,b,cells,lost,end:end<last?end:last,rest:cells.length&&cells[cells.length-1].date<(end<last?end:last)?cells[cells.length-1].date:''};
+    return{y,m,total,src:signed||signs>1?'토스':'은행',brief,cash,P,b,cells,lost,end:end<last?end:last,rest:cells.length&&cells[cells.length-1].date<(end<last?end:last)?cells[cells.length-1].date:''};
   }
-  // 날짜별 합이 맨 위 총액과 1원까지 같으면 모두 맞게 읽은 것이다. 다르면 칸마다 크게 잘라 한 번 더 읽고, 총액과 맞는 조합을 찾는다
+  // 날짜별 합이 맨 위 총액과 1원까지 같으면 모두 맞게 읽은 것이다. 다르면 칸마다 잘라 여러 방법으로 다시 읽고, 총액과 맞는 조합을 찾는다
   async function proof(w,gray,cal){
     const sum=()=>cal.cells.reduce((s,c)=>s+c.out,0),short=()=>cal.cells.filter(c=>c.about);if(cal.total!==null&&sum()===cal.total&&!cal.cells.some(c=>c.odd||c.about)){cal.ok=cal.fit=true;return cal}
-    // 한 칸만 잘라 읽는다. 너무 키우면 오히려 7을 1로 읽으니 조금만 키우고, 흐린 회색 글자는 진하게 한다. s는 "100만"처럼 줄여 적은 금액
-    const peek=async(W,q)=>{
-      const x0=Math.max(0,Math.round(q.x-cal.b*.5)),y0=Math.round(q.y+cal.P*.27),wd=Math.min(gray.width-x0,Math.round(cal.b)),h=Math.min(gray.height-y0,Math.round(cal.P*.45)),k=1960/gray.width;if(wd<20||h<10)return null;
+    // 한 칸만 잘라 읽는다. 흐린 회색 글자는 진하게 한다. v는 금액이고, 쓴 돈이 없으면 0, 글자는 있는데 못 읽었으면 null이다. s는 "100만"처럼 줄여 적은 금액
+    const peek=async(W,q,wide,eng)=>{
+      const x0=Math.max(0,Math.round(q.x-cal.b*.5)),y0=Math.round(q.y+cal.P*.27),wd=Math.min(gray.width-x0,Math.round(cal.b)),h=Math.min(gray.height-y0,Math.round(cal.P*.45)),k=wide/gray.width;if(wd<20||h<10)return null;
       const c=document.createElement('canvas');c.width=(wd+20)*k;c.height=(h+20)*k;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(gray,x0,y0,wd,h,10*k,10*k,wd*k,h*k);
-      const m=x.getImageData(0,0,c.width,c.height),d=m.data;let lo=255,ink=0,v=0,s=0;for(let i=0;i<d.length;i+=4){if(d[i]<lo)lo=d[i];if(d[i]<190)ink++}if(ink<20)return{v,s};
+      const m=x.getImageData(0,0,c.width,c.height),d=m.data,top=Math.round(h*.08*k+10*k)*c.width*4;let lo=255,ink=0,v=null,s=0,plus=false;for(let i=0;i<d.length;i+=4){if(d[i]<lo)lo=d[i];if(i>=top&&d[i]<190)ink++}if(ink<20)return{v:0,s,empty:true};
       for(let i=0;i<d.length;i+=4)d[i]=d[i+1]=d[i+2]=(d[i]-lo-10)*255/(235-lo);x.putImageData(m,0,0);
-      for(const l of(await W.recognize(c,{},{text:true})).data.text.split('\n')){const u=l.replace(/\s/g,''),t=u.match(/^[^\d+]*?[-−–—]?(\d[\d.,/]*)/);if(t&&!/^\D*\+/.test(u)){s=cal.brief(u);v=s||digits(t[1])}}
-      return{v,s};
+      for(const l of(await W.recognize(c,{},{text:true})).data.text.split('\n')){
+        const u=l.replace(/\s/g,'');if(/^\D*\+/.test(u)){plus=true;continue}
+        if(eng){ // 영어 자료는 끝의 "원"을 숫자 하나로 읽는다. 쉼표 뒤 세 자리까지만 쓰고, 쉼표가 없으면 끝 숫자를 뗀다
+          const t=u.match(/^-?(\d{1,3}(?:,\d{3})+)/),n=u.match(/^-?([1-9]\d+)$/);if(t)v=digits(t[1]);else if(n&&(cal.src!=='토스'||n[1].length>3))v=+(cal.src==='토스'?n[1].slice(0,-1):n[1]);
+        }else{const t=u.match(/^([^\d+]*?[-−–—]?\d[\d.,/]*)/);if(t){s=cal.brief(u);v=s||cal.cash(t[1])||v}}
+      }
+      return{v:v===null&&plus?0:v,s};
     };
-    // 다르게 읽힌 날은 총액에 들어맞는 쪽을 고른다. 들어맞는 것이 여럿이면 여러 번 똑같이 읽힌 값을 고른다
-    const times=(q,v)=>q.seen.filter(x=>x===v).length,solve=()=>{
-      const odd=cal.cells.filter(q=>q.seen.some(v=>v!==q.seen[0])),n=short().length,rest=cal.cells.reduce((s,q)=>s+(odd.includes(q)?0:q.seen[0]),0),hit=s=>{const r=cal.total-s;return cal.total!==null&&(n?r>=-5000*n&&r<1e4*n:!r)};
-      const opts=odd.map(q=>[...new Set(q.seen)].map(v=>[v,times(q,v)]));let best=null,top=-1,tie=false;if(opts.reduce((a,o)=>a*o.length,1)>5e4)return false;
-      (function go(i,s,c,pick){if(i===odd.length){if(!hit(s))return;if(c>top){top=c;best=pick;tie=false}else if(c===top)tie=true;return}for(const[v,k]of opts[i])go(i+1,s+v,c+k,[...pick,v])})(0,rest,0,[]);
-      if(!best||tie)return false;cal.cells.forEach(q=>q.out=q.seen[0]);odd.forEach((q,i)=>q.out=best[i]);return true;
+    const times=(q,v)=>q.seen.filter(x=>x===v).length-(v===0&&q.dim?1:0),vals=q=>[...new Set(q.seen)].map(v=>[v,times(q,v)]).sort((a,b)=>b[1]-a[1]||!!b[0]-!!a[0]),firm=q=>{const[a,b]=vals(q);return q.seen.length>1&&a[1]>1&&a[1]-(b?b[1]:0)>1||q.empty};
+    // 다르게 읽힌 날은 총액에 들어맞는 쪽을 고른다. 들어맞는 것이 여럿이면 여러 번 똑같이 읽힌 값을 고르고, 그래도 비기면 고르지 않는다
+    const solve=()=>{
+      if(cal.total===null)return false;const odd=cal.cells.filter(q=>vals(q).length>1),n=short().length,rest=cal.cells.reduce((s,q)=>s+(odd.includes(q)?0:q.seen[0]),0),hit=s=>{const r=cal.total-s;return n?r>=-5000*n&&r<1e4*n:!r};
+      let S=new Map([[rest,{c:0,p:null,tie:false}]]);
+      for(const q of odd){const N=new Map();for(const[s,a]of S)for(const[v,k]of vals(q)){if(s+v>cal.total+5000*n)continue;const c=a.c+k,o=N.get(s+v);if(!o||c>o.c)N.set(s+v,{c,p:[v,a.p],tie:a.tie});else if(c===o.c)o.tie=true}S=N;if(S.size>1e5)return false}
+      let best=null;for(const[s,a]of S)if(hit(s)){if(!best||a.c>best.c)best={...a};else if(a.c===best.c)best.tie=true}
+      if(!best||best.tie)return false;cal.cells.forEach(q=>q.out=q.seen[0]);let p=best.p;for(const q of[...odd].reverse()){q.out=p[0];p=p[1]}return true;
     };
-    await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});
-    for(const q of cal.cells){const r=await peek(w,q);q.seen=[q.out];if(!r)continue;if(r.s&&!q.about){q.about=r.v;q.seen=[r.v]}else q.seen.push(r.v)} // 줄여 적은 것을 숫자로만 잘못 읽었으면 줄여 적은 쪽이 맞다
-    // 줄여 적은 날이 있으면 총액에 몇천 원의 틈이 생겨 작은 실수가 숨는다. 그때는 모든 날을 영어 자료로도 읽어, 세 번 중 두 번 넘게 같아야 맞은 것으로 본다
-    const n=short().length;let good=!n&&solve();
-    if(!good){
-      const E=await loadEng().catch(e=>{console.error(e);return null});
-      if(E){await E.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789,',preserve_interword_spaces:'0'});for(const q of cal.cells)if(!q.about&&(q.seen.some(v=>v)||n)){const r=await peek(E,q);if(r&&(r.v||q.seen.some(v=>v)))q.seen.push(r.v)}}
-      good=solve();
+    // 한글 자료와 영어 자료는 틀리는 자리가 달라서 번갈아 읽는다. 총액과 맞으면 멈춘다
+    // 줄여 적은 날이 있으면 총액에 몇천 원의 틈이 생겨 작은 실수가 숨는다. 그때는 적어도 세 번 읽고, 날마다 두 번 넘게 더 많이 나온 값만 믿는다
+    await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});for(const q of cal.cells)q.seen=[q.out];let E=null,good=false;
+    for(const[i,[eng,wide]]of[[0,1960],[1,1960],[0,1400],[1,2300],[0,2800],[1,1400]].entries()){
+      if(eng&&!E){E=await loadEng().catch(e=>{console.error(e);return null});if(E)await E.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789,-+',preserve_interword_spaces:'0'})}
+      if(eng&&!E)continue;
+      for(const q of cal.cells)if(!q.empty&&!(eng&&q.about)&&!(short().length&&i>1&&firm(q))){const r=await peek(eng?E:w,q,wide,eng);if(!r)continue;if(r.empty&&!q.out)q.empty=true;if(r.v===null)q.dim=true;else if(r.s&&!q.about){q.about=r.v;q.seen=[r.v]}else q.seen.push(r.v)} // 줄여 적은 것을 숫자로만 잘못 읽었으면 줄여 적은 쪽이 맞다
+      const n=short().length;good=(!n||i>0)&&solve();if(good&&(!n||cal.cells.every(q=>q.about||firm(q)&&vals(q)[0][0]===q.out)))break;
     }
-    cal.fit=good;for(const q of cal.cells){if(!good)q.out=[...q.seen].sort((a,b)=>times(q,b)-times(q,a)||!!b-!!a)[0];if((!good||n)&&q.seen.length>1&&times(q,q.out)<2)q.unsure=true}
+    if(E)await E.setParameters({tessedit_char_whitelist:''}); // 다음에 이름을 읽을 때 숫자만 읽지 않게 되돌린다
+    const n=short().length;cal.fit=good;for(const q of cal.cells){if(!good)q.out=vals(q)[0][0];if((!good||n)&&!q.about&&!(firm(q)&&vals(q)[0][0]===q.out))q.unsure=true}
     cal.ok=good&&!cal.cells.some(q=>q.unsure);
     return cal;
   }
@@ -560,7 +570,7 @@ const HanpunShot=(()=>{
       const k=kind(r),mini=many,d=document.createElement(mini?'details':'div');d.className=mini?'mm'+(k>1?' off':'')+(k?'':' look'):'shot'+(k===0||k===2?' ask':'');
       d.innerHTML=`${mini?'<summary><span><b></b><small></small></span><b class="num"></b></summary>':''}<img alt="스크린샷에서 읽은 부분"><p class="flag"></p>
         <label class="chk"><input type="checkbox" id="shOn${i}"><span>이 기록 추가</span></label>
-        <div class="two"><div><label for="shA${i}">금액 (원)</label><textarea rows="1" id="shA${i}" class="ln money" inputmode="numeric" enterkeyhint="next"></textarea></div>
+        <div class="two"><div><label for="shA${i}">금액 (원)</label><textarea rows="1" id="shA${i}" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
         <div><label for="shK${i}">종류</label><select id="shK${i}"><option value="">쓴 돈</option><option value="1">들어온 돈</option></select></div></div>
         <div class="two"><div><label for="shN${i}">내용</label><textarea rows="1" id="shN${i}" maxlength="60" class="ln" enterkeyhint="next"></textarea></div><div><label for="shD${i}">날짜</label><input id="shD${i}" type="date"></div></div>`;
       (many?at[k]:L).append(d);
@@ -570,7 +580,7 @@ const HanpunShot=(()=>{
       flag.textContent=f;flag.hidden=!f;
       const on=$('shOn'+i),A=$('shA'+i),K=$('shK'+i),NM=$('shN'+i),D=$('shD'+i);
       const head=()=>{if(mini){const[a,b,c]=d.querySelectorAll('summary b,summary small');a.textContent=r.name||'이름 없음';b.textContent=md(r.date)+(r.on?'':r.near||r.plan||r.lump?` · ${r.near||r.plan||'달력 합계'}`:' · 안 넣음');c.textContent=money(r)}count()};
-      on.checked=r.on;A.value=app.won(r.amt);K.value=r.income?'1':'';NM.value=r.name;D.value=r.date;r.show=()=>{D.value=r.date;head()};head();
+      on.checked=r.on;A.value=r.amt?app.won(r.amt):'';K.value=r.income?'1':'';NM.value=r.name;D.value=r.date;r.show=()=>{D.value=r.date;head()};head();
       on.onchange=()=>{r.on=on.checked;head()};
       // 금액 칸의 쉼표는 app.js가 넣는다. 여기서는 값만 받는다
       A.addEventListener('input',()=>{r.amt=app.int(A.value);head()});K.onchange=()=>{r.income=!!K.value;head()};NM.oninput=()=>{r.name=NM.value.trim();head()};D.onchange=()=>{
@@ -592,31 +602,36 @@ const HanpunShot=(()=>{
   }
   function matchDays(cals,entries,plan=()=>[]){
     const out=[],sum=d=>entries.reduce((s,e)=>s+(e.date===d&&!e.income?e.amt:0),0);for(const cal of cals){settle(cal,sum);const alone=cal.ok&&cal.cells.filter(q=>q.about).length<2,l=plan(`${cal.y}-${p2(cal.m)}`).filter(p=>!p.income);
-      for(const q of cal.cells){const mine=sum(q.date),d=q.out-mine,i=d>0?l.findIndex(p=>p.amt===d):-1,r={date:q.date,toss:q.out,mine,amt:Math.abs(d),d,cal,src:cal.src,name:LUMP[cal.src],income:false,about:alone?0:q.about||0,mix:d>0&&entries.some(e=>e.date===q.date&&lump(e.name)&&e.name!==LUMP[cal.src]),unsure:q.unsure,crop:q.crop,on:d>0};if(i>=0){r.plan=l[i].name||'이름 없음';r.on=false;l.splice(i,1)}if(r.mix)r.on=false;out.push(r)}}
+      for(const q of cal.cells){const mine=sum(q.date),d=q.out-mine,i=d>0?l.findIndex(p=>p.amt===d):-1,r={date:q.date,toss:q.out,mine,amt:Math.abs(d),d,cal,src:cal.src,name:LUMP[cal.src],income:false,about:alone?0:q.about||0,mix:d>0&&entries.some(e=>e.date===q.date&&lump(e.name)&&e.name!==LUMP[cal.src]),unsure:q.unsure,crop:q.crop,on:d>0,had:entries.filter(e=>e.date===q.date&&!e.income)};if(i>=0){r.plan=l[i].name||'이름 없음';r.on=false;l.splice(i,1)}if(r.mix)r.on=false;r.blind=!!q.unsure&&!q.out&&!mine;out.push(r)}} // blind: 글자는 있는데 끝내 못 읽은 날
     return out.sort((a,b)=>b.date.localeCompare(a.date));
   }
   function drawDays(cals,all,planned,left){
-    const src=cals[0].src,L=$('shList'),won=n=>app.won(n)+'원',name=[...new Set(cals.map(c=>c.m+'월'))].join(', '),T=all.reduce((s,r)=>s+r.toss,0),M=all.reduce((s,r)=>s+r.mine,0),same=all.filter(r=>!r.d);
-    rows=all.filter(r=>r.d);head=`${src} ${won(T)} · 한푼 ${won(M)}`;L.textContent='';
+    const src=cals[0].src,L=$('shList'),won=n=>app.won(n)+'원',name=[...new Set(cals.map(c=>c.m+'월'))].join(', '),T=all.reduce((s,r)=>s+r.toss,0),M=all.reduce((s,r)=>s+r.mine,0),same=all.filter(r=>!r.d&&!r.blind);
+    rows=all.filter(r=>r.d||r.blind);head=`${src} ${won(T)} · 한푼 ${won(M)}`;L.textContent='';
     $('shT').textContent=!rows.length?`${name}은 ${src}${src==='토스'?'와':'과'} 똑같아요`:T===M?`${name} 합계는 같은데 날짜가 달라요`:`${name}, ${won(Math.abs(T-M))} 차이나요`;
     const near=r=>all.filter(x=>x.about&&x.cal===r.cal).sort((a,b)=>a.date.localeCompare(b.date));
-    const box=(t,l,fold)=>{if(!l.length)return;const g=document.createElement(fold?'details':'div'),h=document.createElement(fold?'summary':'h3');g.className='mg';h.textContent=`${t} ${l.length}일`;g.append(h);L.append(g);
+    // 묶음 > 날짜 > 사진과 기록으로 접히는 나무 모양. 확인할 날만 펼쳐 두고 나머지는 합계만 보인다
+    const box=(t,l,kind)=>{if(!l.length)return;const g=document.createElement('details');g.className='mg tree';g.innerHTML='<summary><span></span><b class="num"></b></summary><div class="kids"></div>';g.open=kind==='check'||kind!=='same'&&l.length<4;L.append(g);
+      const[gt,gs]=g.querySelectorAll('summary>*'),add=a=>a.reduce((s,r)=>s+(r.amt||0),0),tally=()=>{const on=l.filter(r=>r.on);gs.textContent=kind==='less'?`${won(add(l))} 더 많음`:kind==='more'||kind==='skip'?on.length?'−'+won(add(on)):'안 넣음':''};gt.textContent=`${t} ${l.length}일`;
       l.forEach(r=>{
-        const i=rows.indexOf(r),d=document.createElement('details');d.className='mm'+(r.unsure||r.about&&r.d?' look':r.d>0&&!r.plan&&!r.mix?'':' off');
-        d.innerHTML=`<summary><span><b></b><small></small></span><b class="num"></b></summary><img alt="달력에서 읽은 부분"><p class="flag"></p>`+(r.d>0?`<label class="chk"><input type="checkbox" id="shOn${i}"><span>이 차액 추가</span></label>
-          <div class="two"><div><label for="shA${i}">금액 (원)</label><textarea rows="1" id="shA${i}" class="ln money" inputmode="numeric" enterkeyhint="next"></textarea></div><div><label for="shN${i}">내용</label><textarea rows="1" id="shN${i}" maxlength="60" class="ln" enterkeyhint="next"></textarea></div></div>`:'');
-        const[a,b,c]=d.querySelectorAll('summary b,summary small'),f=d.querySelector('.flag'),show=()=>{c.textContent=r.d?r.d>0?r.on?'−'+won(r.amt||0):'안 넣음':`${won(r.amt)} 더 적음`:won(r.toss);count()};
-        a.textContent=`${md(r.date)} ${WD[new Date(r.date+'T00:00').getDay()]}요일`;b.textContent=r.d?`${src}\u00a0${r.about?`약\u00a0${r.about/1e4}만원`:won(r.toss)} · 한푼\u00a0${won(r.mine)}`:'';b.hidden=!r.d;if(r.crop)d.querySelector('img').src=r.crop;else d.querySelector('img').remove();
-        f.textContent=[r.unsure?`${src} 금액을 확인해 주세요.`:'',r.about&&r.d?`${r.about/1e4}만으로 줄여 적혀 있어요. `+(r.cal.loose===null?'정확한 금액을 적어 주세요.':`${near(r).map(x=>+x.date.slice(8)+'일').join(', ')} 합계는 ${won(r.cal.loose)}이에요.`):'',r.mix?'다른 달력으로 이미 채운 날이에요. 빠진 돈이면 체크하세요.':'',r.plan?`한 달 계획에 적은 돈(${r.plan})과 금액이 같아서 뺐어요.`:'',r.d<0?`${src}보다 많아요. 다른 카드로 쓴 돈이 아니면 두 번 적은 건지 봐 주세요.`:''].filter(Boolean).join(' ');f.hidden=!f.textContent;
-        if(r.d&&(r.unsure||r.about)){const s=d.querySelector('summary'),m=d.querySelector('img');if(r.unsure&&m)s.prepend(m);s.append(f)} // 확인할 날은 접힌 채로도 까닭이 보이게 한다
-        if(r.d>0){const on=d.querySelector('[type=checkbox]'),A=d.querySelector('.money'),N=d.querySelector('[maxlength]');on.checked=r.on;A.value=app.won(r.amt);N.value=r.name;on.onchange=()=>{r.on=on.checked;show()};A.addEventListener('input',()=>{r.amt=app.int(A.value);show();
+        const i=rows.indexOf(r),d=document.createElement('details'),see=kind==='check';d.className='mm'+(see||r.d>0&&!r.plan&&!r.mix?'':' off');d.open=see&&l.length<3;
+        d.innerHTML=`<summary><span><b></b><small></small></span><b class="num"></b></summary><div class="kids"><img alt="달력에서 읽은 부분"><p class="flag"></p><dl></dl>`+(r.d>0||r.blind?`<label class="chk"><input type="checkbox" id="shOn${i}"><span>${r.blind?'이 금액':'이 차액'} 추가</span></label>
+          <div class="two"><div><label for="shA${i}">금액 (원)</label><textarea rows="1" id="shA${i}" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div><div><label for="shN${i}">내용</label><textarea rows="1" id="shN${i}" maxlength="60" class="ln" enterkeyhint="next"></textarea></div></div>`:'')+'</div>';
+        const[a,b,c]=d.querySelectorAll('summary b,summary small'),f=d.querySelector('.flag'),show=()=>{c.textContent=r.blind&&!r.on?'못 읽음':r.d||r.blind?r.d>=0?r.on?'−'+won(r.amt||0):'안 넣음':`${won(r.amt)} 더 많음`:won(r.toss);tally();count()};
+        a.textContent=`${md(r.date)} ${WD[new Date(r.date+'T00:00').getDay()]}요일`;b.textContent=[r.unsure?'금액을 확인해 주세요':'',r.d&&(r.mine||r.about)?`${src}\u00a0${r.about?`약\u00a0${r.about/1e4}만원`:won(r.toss)} · 한푼\u00a0${won(r.mine)}`:''].filter(Boolean).join(' · ');b.hidden=!b.textContent;b.classList.toggle('hot',!!r.unsure);if(r.crop)d.querySelector('img').src=r.crop;else d.querySelector('img').remove();
+        f.textContent=[r.blind?'금액을 읽지 못했어요. 사진을 보고 적어 주세요.':r.unsure?'사진과 같은지 봐 주세요.':'',r.about&&r.d?`${r.about/1e4}만으로 줄여 적혀 있어요. `+(r.cal.loose===null?'정확한 금액을 적어 주세요.':`${near(r).map(x=>+x.date.slice(8)+'일').join(', ')} 합계는 ${won(r.cal.loose)}이에요.`):'',r.mix?'다른 달력으로 이미 채운 날이에요. 빠진 돈이면 체크하세요.':'',r.plan?`한 달 계획에 적은 돈(${r.plan})과 금액이 같아서 뺐어요.`:'',r.d<0?`${src}보다 많아요. 다른 카드로 쓴 돈이 아니면 두 번 적은 건지 봐 주세요.`:''].filter(Boolean).join(' ');f.hidden=!f.textContent;
+        const M=d.querySelector('dl');for(const e of r.had||[])for(const[k,v]of[['dt',e.name||'내용 없음'],['dd','−'+won(e.amt)]]){const n=document.createElement(k);n.textContent=v;M.append(n)}M.hidden=!M.children.length; // 그날 한푼에 적어 둔 것
+        if(r.d>0||r.blind){const on=d.querySelector('[type=checkbox]'),A=d.querySelector('.money'),N=d.querySelector('[maxlength]');on.checked=r.on;A.value=r.amt?app.won(r.amt):'';N.value=r.name;on.onchange=()=>{r.on=on.checked;show()};A.addEventListener('input',()=>{r.amt=app.int(A.value);if(r.blind)on.checked=r.on=!!r.amt;show();
             // 줄여 적은 날은 합계가 정해져 있으니, 하나를 고치면 아직 안 고친 날을 맞춘다
             r.typed=true;const l=near(r),x=l.find(x=>x!==r&&x.fix&&!x.typed);if(r.about&&r.cal.loose!==null&&x)x.fix(Math.max(0,r.cal.loose-l.reduce((s,y)=>s+(y===x?0:y.d>0?y.mine+y.amt:y.toss),0)-x.mine))});N.oninput=()=>r.name=N.value.trim();r.fix=n=>{r.amt=n;A.value=app.won(n);show()}}
-        show();g.append(d);
+        show();g.lastChild.append(d);
       })};
-    box(`${src}에 더 있는 날`,rows.filter(r=>r.d>0&&!r.plan&&!r.mix));box('한 달 계획에 있는 돈 같은 날',rows.filter(r=>r.plan));box('다른 달력으로 채운 날',rows.filter(r=>r.mix&&!r.plan));box('한푼에 더 적은 날',rows.filter(r=>r.d<0));box('똑같은 날',same,true);
+    const see=r=>r.blind||r.d&&(r.unsure||r.about),rest0=rows.filter(r=>!see(r));
+    box('확인할 날',rows.filter(see),'check');box(`${src}에 더 있는 날`,rest0.filter(r=>r.d>0&&!r.plan&&!r.mix),'more');box('한푼이 더 많은 날',rest0.filter(r=>r.d<0),'less');box('한 달 계획에 있는 돈 같은 날',rest0.filter(r=>r.plan),'skip');box('다른 달력으로 채운 날',rest0.filter(r=>r.mix&&!r.plan),'skip');box('똑같은 날',same,'same');
+    // 검산이 안 맞으면 얼마가 다른지 알려 준다: 빠진 하루를 찾기 쉽다
+    const gap=cals.length===1&&cals[0].total!==null&&!cals[0].cells.some(q=>q.about)?cals[0].total-cals[0].cells.reduce((s,q)=>s+q.out,0):0;
     const bad=cals.some(c=>!c.ok),rest=cals.find(c=>c.rest)?.rest;
-    const note=[rest?`${md(rest)} 뒤는 사진에 안 보여서 비교하지 못했어요.`:bad?cals.some(c=>c.total===null)?'맨 위 총액이 안 보여서 검산하지 못했어요. 금액을 사진과 비교해 주세요.':cals.every(c=>c.ok||c.fit)?'표시한 날의 금액을 사진과 비교해 주세요.':'날짜별 합이 맨 위 총액과 달라요. 금액을 사진과 비교해 주세요.':'',left?'같은 달 사진은 한 장만 비교했어요.':'',rows.some(r=>r.on)&&planned?'한 달 계획에 적은 돈이 나간 날은 그만큼 빼 주세요.':''].filter(Boolean).join(' ');
+    const note=[rest?`${md(rest)} 뒤는 사진에 안 보여서 비교하지 못했어요.`:bad?cals.some(c=>c.total===null)?'맨 위 총액이 안 보여서 검산하지 못했어요. 금액을 사진과 비교해 주세요.':cals.every(c=>c.ok||c.fit)?'표시한 날의 금액을 사진과 비교해 주세요.':gap?`사진 맨 위 총액보다 ${won(Math.abs(gap))} ${gap>0?'적게':'많게'} 읽었어요. ${won(Math.abs(gap))}이 다른 날을 찾아 주세요.`:'날짜별 합이 맨 위 총액과 달라요. 금액을 사진과 비교해 주세요.':'',left?'같은 달 사진은 한 장만 비교했어요.':'',rows.some(r=>r.on)&&planned?'한 달 계획에 적은 돈이 나간 날은 그만큼 빼 주세요.':''].filter(Boolean).join(' ');
     $('shSkip').hidden=!note;$('shSkip').textContent=note;count();
   }
   let job=0,running=Promise.resolve();
@@ -647,7 +662,7 @@ const HanpunShot=(()=>{
   }
   async function save(){
     if(busy)return;const list=rows.filter(r=>r.on);
-    const i=rows.findIndex(r=>r.on&&(!r.amt||!r.date));if(i>=0){const el=$((rows[i].amt?'shD':'shA')+i),d=el.closest('details.mm');if(d)d.open=true;el.focus();return app.toast(rows[i].amt?'날짜를 적어 주세요.':'금액을 적어 주세요.')}
+    const i=rows.findIndex(r=>r.on&&(!r.amt||!r.date));if(i>=0){const el=$((rows[i].amt?'shD':'shA')+i);for(let e=el;e;e=e.parentElement)if(e.tagName==='DETAILS')e.open=true;el.focus();return app.toast(rows[i].amt?'날짜를 적어 주세요.':'금액을 적어 주세요.')}
     busy=true;count();
     try{await app.add(list.map(r=>({date:r.date,name:r.name,amt:r.amt,income:!!r.income})));rows=[];$('shot').close()}
     catch(e){console.error(e);app.toast('저장하지 못했어요. 다시 눌러 주세요.')}
