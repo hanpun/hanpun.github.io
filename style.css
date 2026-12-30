@@ -111,7 +111,7 @@ details p{color:var(--soft);font-size:14px;margin-bottom:10px}
 select{font:inherit;color:inherit;width:100%;height:46px;background:var(--field);border:1px solid transparent;border-radius:8px;padding:0 10px}
 #shActs{position:sticky;bottom:-24px;background:var(--band);margin:14px -20px -24px;padding:12px 20px 20px;border-top:1px solid var(--line)}
 #owner{color:var(--soft);margin-top:12px;overflow-wrap:anywhere}#owner+#bal{margin-top:0}
-.tell{color:var(--soft);font-size:14px;margin:0 0 10px}
+.tell{color:var(--soft);font-size:14px;margin:0 0 10px}#twice{color:var(--rose);margin-top:8px}
 #meLine{overflow-wrap:anywhere}#me{color:var(--ink);font-weight:500}
 #who{border:0;border-radius:14px;background:var(--band);color:var(--ink);padding:24px 20px;width:min(420px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}
 #who::backdrop{background:var(--bg,#1a0f1f)}

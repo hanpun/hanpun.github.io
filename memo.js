@@ -196,13 +196,21 @@ const HanpunMemo=(()=>{
     if(planned())for(const r of out)if(r.loose&&r.kind==='out'){r.kind='fixed';r.guess=false;r.hard=true;r.flag='매달 나가는 돈이 맞는지 골라 주세요.'}
     // 똑같은 줄이 두 번 있으면 계획에는 한 번만 넣는다. 날짜가 있는 기록은 같은 날 두 번 썼을 수 있어서 그대로 둔다
     const once=new Set();for(const r of out)if(['salary','invest','fixed','plus'].includes(r.kind)){const k=r.kind+sq(r.src)+r.amt;if(once.has(k)){r.kind='';r.hard=false;r.flag='똑같은 줄이 있어서 한 번만 넣어요.'}else once.add(k)}
+    // 점심값 계산을 쓰고 있으면 메모의 점심값은 같은 돈이라 넣지 않는다. 금액이 다르면 확인받는다
+    if(plan.lunchPrice&&plan.lunchDays){
+      const n=Math.max(0,plan.lunchPrice*plan.lunchDays-plan.lunchPoint),l=out.filter(r=>r.kind==='fixed'&&/점심/.test(r.name)),same=l.some(r=>r.amt===n);
+      l.forEach((r,i)=>{r.kind='';r.flag=`점심값 계산 ${app?app.won(n):n}원이 이미 있어서 넣지 않아요.`;r.hard=!same&&i===l.length-1});
+    }
     settle(out,aim,plan,calc);match(out,plan,entries);
     return{rows:out,targets:[...new Set(aim)]};
   }
 
   // ---- 같은 뜻의 줄이 여러 개면 하나만 넣는다. 메모에 적힌 "남는 돈"과 맞는 쪽을 고른다 ----
   function settle(out,aim,plan,calc){
-    const sets=[],pay=out.filter(r=>r.kind==='salary'&&(r.weak||PAY.test(r.name)));if(pay.length>1)sets.push({list:pay,def:pay.find(r=>/실수령|세후/.test(r.name))||[...pay].reverse().find(r=>!r.weak)||pay[0]});
+    const sets=[],pay=out.filter(r=>r.kind==='salary'&&(r.weak||PAY.test(r.name)));
+    // 식비 지원(포인트)은 점심값 계산에서 이미 뺐으니, 수입은 그만큼 적은 쪽을 고른다: 210만과 200만에 지원 10만이면 200만
+    const help=plan.lunchPrice&&plan.lunchDays?plan.lunchPoint:0,net=help?pay.find(r=>pay.some(q=>q.amt-r.amt===help)):null;
+    if(pay.length>1)sets.push({list:pay,net,can:net?pay.filter(q=>q.amt-net.amt!==help):pay,def:net||pay.find(r=>/실수령|세후/.test(r.name))||[...pay].reverse().find(r=>!r.weak)||pay[0]});
     for(const k of['fixed','plus']){
       const left=out.filter(r=>r.kind===k);
       while(left.length){
@@ -214,14 +222,14 @@ const HanpunMemo=(()=>{
     if(!sets.length)return;
     const alt=new Set(sets.flatMap(s=>s.list)),fix=out.filter(r=>r.kind&&!alt.has(r));let best=null;
     const walk=(i,pick)=>{
-      if(i<sets.length)return sets[i].list.forEach(r=>walk(i+1,[...pick,r]));
+      if(i<sets.length)return(sets[i].can||sets[i].list).forEach(r=>walk(i+1,[...pick,r]));
       const c=calc(merge(plan,[...fix,...pick])),hit=aim.filter(t=>t===c.free||t===c.allow).length,def=pick.filter((r,i)=>r===sets[i].def).length;
       if(!best||hit>best.hit||hit===best.hit&&def>best.def)best={pick,hit,def};
     };
     if(sets.reduce((n,s)=>n*s.list.length,1)<=5000)walk(0,[]);else best={pick:sets.map(s=>s.def),hit:0};
     sets.forEach((s,i)=>{
       const on=best.pick[i];s.list.forEach(r=>{
-        if(r===on){if(best.hit){r.flag='';r.hard=false}else{r.flag='비슷한 줄이 여러 개라 하나만 골랐어요.';r.hard=true}}
+        if(r===on){if(best.hit){r.flag='';r.hard=false}else{r.flag=r===s.net?`식비 지원 ${app?app.won(help):help}원을 뺀 금액으로 골랐어요.`:'비슷한 줄이 여러 개라 하나만 골랐어요.';r.hard=true}}
         else{r.kind='';r.hard=false;r.flag=`비슷한 줄 중에 ${on.name||'다른 줄'} ${app?app.won(on.amt):on.amt}원을 골랐어요.`}
       });
     });
@@ -239,7 +247,6 @@ const HanpunMemo=(()=>{
       const have=plan[k].slice();
       for(const r of out)if(r.kind===k){const i=have.findIndex(x=>sq(x.name)===sq(r.name));if(i<0)continue;const [x]=have.splice(i,1);if(x.amt===r.amt){drop(r,'이미 있는 항목이에요.');r.dup=true}else add(r,`지금 ${won(x.amt)}원을 바꿔요.`)}
     }
-    if(plan.lunchPrice&&plan.lunchDays)out.forEach(r=>{if(r.kind==='fixed'&&/점심/.test(r.name))add(r,'점심값 계산에도 있어서 두 번 빠질 수 있어요.')});
     // 매달 나가는 돈에 있는 것을 날짜로도 적었으면 두 번 빠지지 않게 한다
     const fixed=[...plan.fixed,...out.filter(r=>r.kind==='fixed')];
     for(const r of out)if(r.kind==='out'&&r.name.length>1&&fixed.some(x=>x.amt===r.amt&&x.name&&(sq(x.name).includes(sq(r.name))||sq(r.name).includes(sq(x.name)))))drop(r,'매달 나가는 돈에도 있어서 뺐어요.',true);

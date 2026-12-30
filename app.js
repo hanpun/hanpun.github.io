@@ -108,6 +108,7 @@ function drawPlan(force){
     .map(([a,n,b])=>`<div><span${b?` style="--c:${b}"`:''}>${a}</span><span class="num">${won(n)}원</span></div>`).join('');
   const raw=draft.lunchPrice*draft.lunchDays;
   $('lres').textContent=`${won(raw)}원에서 포인트 ${won(draft.lunchPoint)}원을 빼면 ${won(lunch(draft))}원이 나가요.`;
+  $('twice').hidden=!(lunch(draft)&&draft.fixed.some(x=>x.amt&&/점심/.test(x.name)));
   $('from').textContent=`지금 보는 ${+month.slice(5)}월과 그다음 달에 적용돼요. 지난 달은 바뀌지 않아요.`;
   $('carry').checked=carry;
   document.querySelectorAll('#plan input,#plan button').forEach(e=>e.disabled=!(live.plans&&live.settings));
