@@ -374,6 +374,19 @@ $('thNo').onclick=()=>{HanpunTheme.show(null);recolor('bg',HanpunTheme.BASE.bg)}
 function openSet(at){if(dirty)savePlan();paint();drawDay();$('set').showModal();$('set').scrollTop=0;$('setT').focus({preventScroll:true});if(at)$(at).scrollIntoView({block:'start'})}
 $('gear').onclick=()=>openSet();$('toBk').onclick=()=>openSet('bkBox');$('setX').onclick=()=>$('set').close();paint();
 
+// ---- 문제 알리기: 누를 때만 구글 폼을 연다 ----
+// BUG에는 폼의 "미리 채워진 링크"를 넣는다. 쓰는 환경 칸에 ENV라고 적어서 만든 링크여야 한다. NAME은 올릴 때마다 리비전 노트와 같게 고친다
+const NAME='v0.7.1',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
+// 버전과 기기 종류만 담는다. 아이디, 기록, 금액은 넣지 않는다
+function env(){
+  const u=navigator.userAgent,has=(r,n)=>r.test(u)&&n;
+  const os=has(/iPhone|iPod/,'아이폰')||(/iPad/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1)&&'아이패드'||has(/Android/,'안드로이드')||has(/Windows/,'윈도우')||has(/Macintosh/,'맥')||'다른 기기';
+  const b=[['카카오톡',/KAKAOTALK/i],['네이버 앱',/NAVER\(/],['인스타그램',/Instagram (\d+)/],['삼성 인터넷',/SamsungBrowser\/(\d+)/],['엣지',/Edg\w*\/(\d+)/],['웨일',/Whale\/(\d+)/],['파이어폭스',/(?:Firefox|FxiOS)\/(\d+)/],['크롬',/(?:Chrome|CriOS)\/(\d+)/],['사파리',/Version\/(\d+)/]].map(([n,r])=>[n,r.exec(u)]).find(x=>x[1]);
+  return[NAME,os,b?b[0]+(b[1][1]?' '+b[1][1]:''):'다른 브라우저',innerWidth+'x'+innerHeight,matchMedia('(display-mode:standalone)').matches||navigator.standalone?'앱처럼 설치':'브라우저'].join(' / ');
+}
+$('bugBox').hidden=!BUG&&location.protocol==='https:'; // 폼 주소가 없는 채로 공개되면 보이지 않는다
+$('bug').onclick=()=>BUG?open(BUG.replace('=ENV',()=>'='+encodeURIComponent(env())),'_blank','noopener'):toast('폼 주소를 아직 안 넣었어요.');
+
 // ---- 한 달 시작 날짜 ----
 $('day').innerHTML=$('sDay').innerHTML=Array.from({length:31},(_,i)=>`<option value="${i+1}">${i<30?i+1+'일':'말일'}</option>`).join('');
 // 기록의 날짜는 그대로 두고, 어느 달로 묶을지만 바꾼다
