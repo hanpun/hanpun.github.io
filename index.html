@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 이 사이트의 파일 말고는 아무것도 불러오거나 보내지 못하게 막는다 (광고, 추적 코드 포함) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>한푼 가계부 - 한 푼까지 맞는 무료 가계부</title>
+<meta name="description" content="한푼은 수식도 가입도 필요 없는 자취생 가계부예요. 월세와 생활비를 적으면 한 달 용돈이 나오고, 쓸 때마다 적으면 남은 돈이 바로 보여요. 광고와 구독이 없는 무료 가계부예요.">
+<meta property="og:title" content="한푼 가계부">
+<meta property="og:description" content="한 푼까지 맞는 무료 가계부. 적기만 하면 계산돼요. 가입, 광고, 구독이 없어요.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1a0f1f">
+<meta name="apple-mobile-web-app-title" content="한푼">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<p id="note" role="status" hidden></p>
+<header class="band"><div class="in hero">
+  <section aria-label="남은 돈">
+    <div class="top"><div style="display:flex;align-items:center;gap:8px"><h1>한푼</h1><button class="link" id="help" type="button">사용법</button></div>
+      <div class="nav"><button id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button id="next" aria-label="다음 달">›</button></div></div>
+    <p id="bal" class="num" aria-live="polite">…</p>
+    <p id="say">불러오는 중이에요.</p><button class="link" id="toFix" type="button" hidden>메우는 방법 보기</button>
+    <svg id="chart" role="img" aria-label="이번 달 잔액 흐름"></svg>
+    <dl id="sum"></dl>
+  </section>
+  <form id="f" autocomplete="off">
+    <h2 id="ft">기록하기</h2>
+    <div class="seg"><label><input type="radio" name="k" id="kOut" checked><span>쓴 돈</span></label><label><input type="radio" name="k" id="kIn"><span>들어온 돈</span></label></div>
+    <label for="amt">금액 (원)</label><input id="amt" class="money" inputmode="numeric" placeholder="0">
+    <div class="two"><div><label for="nm">내용</label><input id="nm" maxlength="60" placeholder="예: 커피"></div>
+    <div><label for="dt">날짜</label><input id="dt" type="date"></div></div>
+    <div class="acts"><button class="go" id="save">추가</button><button type="button" id="cancel" hidden>취소</button></div>
+  </form>
+</div></header>
+
+<section class="band" id="fix" aria-labelledby="fixT" hidden><div class="in">
+  <h2 id="fixT"></h2><p id="fixS"></p>
+  <fieldset class="ways" id="ways" aria-labelledby="fixT">
+    <label><input type="radio" name="way" id="wCarry" value="carry"><div></div></label>
+    <label><input type="radio" name="way" id="wSpread" value="spread"><div></div></label>
+    <label><input type="radio" name="way" id="wInvest" value="invest"><div></div></label>
+  </fieldset>
+</div></section>
+
+<main class="band" style="background:var(--band)"><div class="in low">
+  <section>
+    <h2>기록</h2>
+    <div id="list"></div>
+    <details id="imp"><summary>메모에서 한꺼번에 가져오기</summary>
+      <p>메모장에 적은 줄을 그대로 붙여넣으세요. 예: -3500원(12월 16일 커피). 이미 있는 기록은 건너뛰어요.</p>
+      <textarea id="paste" aria-label="붙여넣을 메모"></textarea>
+      <p id="miss" role="status" style="color:var(--rose);margin-top:8px" hidden></p>
+      <div class="acts"><button class="go" id="take" disabled>가져오기</button><button id="copy">이 달 기록 복사</button></div>
+    </details>
+  </section>
+  <section id="plan">
+    <h2>한 달 계획</h2>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+    <div class="key" id="key"></div>
+    <p id="moved" hidden></p>
+    <label class="chk"><input type="checkbox" id="carry"><span>남거나 모자란 돈을 다음 달로 넘기기</span></label>
+    <h3>수입과 저축</h3>
+    <div class="pl"><span>한 달 수입</span><input id="salary" class="money" inputmode="numeric" aria-label="한 달 수입"></div>
+    <div class="pl"><span>저축·투자</span><input id="invest" class="money" inputmode="numeric" aria-label="저축과 투자"></div>
+    <h3>매달 나가는 돈</h3>
+    <div id="fixed"></div><button data-add="fixed">항목 추가</button>
+    <h3>돌려받는 돈</h3>
+    <div id="plus"></div><button data-add="plus">항목 추가</button>
+    <details id="lunch"><summary>점심값 계산 (한 끼 × 일수)</summary>
+    <div class="lunch">
+      <div><label class="lab" for="lp">한 끼</label><input id="lp" class="money" inputmode="numeric"></div>
+      <div><label class="lab" for="ld">일수</label><input id="ld" class="money" inputmode="numeric"></div>
+      <div><label class="lab" for="lpt">식비 지원</label><input id="lpt" class="money" inputmode="numeric"></div>
+    </div>
+    <p class="res" id="lres"></p>
+    </details>
+    <p class="res" id="from" style="margin-top:20px"></p>
+  </section>
+</div></main>
+
+<footer class="band" id="mine"><div class="in"><section>
+  <h2>내 기록</h2>
+  <p>한푼은 광고도 구독도 없는 무료 가계부예요. 적은 내용은 서버로 보내지 않고 이 기기의 브라우저에만 저장해요. 폰을 바꾸거나 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요.</p>
+  <div class="acts"><button class="go" id="bk" type="button">백업 파일 만들기</button><button id="rs" type="button">백업 불러오기</button><button id="inst" type="button" hidden>앱처럼 설치</button><button class="link" id="wipe" type="button">모든 기록 지우기</button></div>
+  <input type="file" id="rf" accept=".json,application/json" aria-label="백업 파일 고르기" hidden>
+  <p id="bkAt" style="font-size:14px;margin-top:10px"></p>
+</section></div></footer>
+
+<dialog id="setup" aria-labelledby="suT">
+  <div class="hint" id="hint" hidden></div>
+  <h2 id="suT" tabindex="-1" style="outline:0">한 달에 얼마 쓸 수 있을까요?</h2>
+  <p>아는 것만 적으세요. 계산은 알아서 하고, 나중에 언제든 고칠 수 있어요.</p>
+  <form id="sf" autocomplete="off">
+    <h3>들어오는 돈</h3>
+    <div class="sr"><label for="sIn">한 달 수입<small>월급, 알바비, 용돈</small></label><input id="sIn" class="money" inputmode="numeric" placeholder="0"></div>
+    <h3>매달 나가는 돈</h3>
+    <div id="sFix"></div>
+    <h3>모으는 돈</h3>
+    <div class="sr"><label for="sSave">저축·투자</label><input id="sSave" class="money" inputmode="numeric" placeholder="0"></div>
+    <div id="sMid"><h3>이번 달에 이미 쓴 돈</h3>
+    <div class="sr"><label for="sUsed">생활비로 쓴 돈<small>위 고정비는 빼고, 모르면 비워 두세요</small></label><input id="sUsed" class="money" inputmode="numeric" placeholder="0"></div></div>
+    <div id="sTotal"><p><span>한 달 용돈</span><b id="sOut" class="num">0원</b></p>
+      <div class="acts"><button class="go" type="submit">이대로 시작</button><button id="sNo" type="button">나중에</button></div></div>
+  </form>
+</dialog>
+<dialog id="ask" aria-labelledby="askT"><p id="askT"></p><div class="acts"><button class="go" id="askY" type="button"></button><button id="askN" type="button">취소</button></div></dialog>
+<dialog id="guide" aria-labelledby="gT" aria-describedby="gP">
+  <span id="hole"></span>
+  <section id="tip"><span id="gN"></span><p><span id="gT"></span><br><span id="gP"></span></p>
+    <div><button id="gNo" type="button">건너뛰기</button><button id="gGo" type="button" autofocus>다음</button></div></section>
+</dialog>
+<div id="toast" role="status" hidden><span></span><button hidden>되돌리기</button></div>
+<noscript><p class="band">이 가계부는 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+<script src="./store.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
