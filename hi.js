@@ -11,11 +11,14 @@ const HanpunHi=(()=>{
   const pic=s=>{const i=new Image;i.src=s;return i.decode().catch(()=>{})};
   return next=>{
     if(!go)return next();
-    go=false;let over=false;
-    const end=()=>{if(over)return;over=true;root.classList.add('bye');next();setTimeout(()=>root.classList.remove('hi','bye'),260)};
-    document.getElementById('hi').addEventListener('click',end);
-    // 막대가 다 찬 순간에 넘어간다. 움직임 줄이기를 켠 폰은 막대가 안 움직이니 시간으로 센다
-    const bar=document.getElementById('hi').getAnimations?.({subtree:true}).find(a=>a.animationName==='fill');
-    Promise.all([bar?bar.finished.catch(()=>{}):new Promise(r=>setTimeout(r,3000)),pic('./icons/hanpun.webp'),pic('./icons/hold.webp')]).then(end);setTimeout(end,5000);
+    go=false;const hi=document.getElementById('hi');let over=false,full=false;
+    const end=()=>{if(over)return;over=true;root.classList.add('bye');next();setTimeout(()=>root.classList.remove('hi','yay','bye'),calm?0:750)};
+    hi.addEventListener('click',end);
+    // 막대가 다 차고 그림도 준비되면 한푼이가 앉아서 웃고, 아이디 화면으로 부드럽게 넘어간다
+    const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,bar=hi.getAnimations?.({subtree:true}).find(a=>a.animationName==='fill');
+    Promise.all([bar?bar.finished.catch(()=>{}):new Promise(r=>setTimeout(r,2400)),pic('./icons/hanpun.webp'),pic('./icons/hold.webp')]).then(()=>{
+      if(over)return;full=true;hi.querySelector('p').textContent='로딩 완료!';root.classList.add('yay');setTimeout(end,900);
+    });
+    setTimeout(()=>{if(!full)end()},5000);
   };
 })();

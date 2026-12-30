@@ -1,5 +1,5 @@
 // 인터넷이 없어도 열리게 화면 파일을 보관한다. 연결되면 항상 새 파일을 먼저 쓴다.
-const CACHE='hanpun-17',OCR='hanpun-ocr-1',FILES=['./','./index.html','./style.css?v=17','./theme.js?v=17','./hi.js?v=17','./store.js?v=17','./shot.js?v=17','./memo.js?v=17','./cat.js?v=17','./app.js?v=17','./manifest.webmanifest','./icons/cat-192.png','./icons/cat-512.png','./icons/cat-180.png','./icons/hanpun.webp','./icons/hold.webp'];
+const CACHE='hanpun-18',OCR='hanpun-ocr-1',FILES=['./','./index.html','./style.css?v=18','./theme.js?v=18','./hi.js?v=18','./store.js?v=18','./shot.js?v=18','./memo.js?v=18','./cat.js?v=18','./app.js?v=18','./manifest.webmanifest','./icons/cat-192.png','./icons/cat-512.png','./icons/cat-180.png','./icons/hanpun.webp','./icons/hold.webp'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('hanpun-')&&x!==CACHE&&x!==OCR).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

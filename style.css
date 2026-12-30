@@ -210,10 +210,16 @@ button.file{position:relative;overflow:hidden}
 /* 앱을 켤 때 3초 첫 화면 */
 #hi{display:none}.hi body{overflow:hidden}
 .hi #hi{display:grid;place-content:center;justify-items:center;position:fixed;inset:0;z-index:99;background:var(--bg);color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
-.bye #hi{opacity:0;pointer-events:none;transition:opacity .25s}
-#hi b{font-size:34px;font-weight:700;margin-bottom:14px}#hi p{color:var(--soft);font-size:14px;margin-top:22px}
+.bye #hi{pointer-events:none}
+#hi b{font-size:34px;font-weight:700;margin-bottom:14px}#hi p{color:var(--soft);font-size:14px;line-height:26px;margin-top:18px}.yay #hi p{color:var(--ink);font-size:19px;font-weight:700}
 #hi .road{position:relative;width:210px;padding-top:105px}
-#hi .road i{position:absolute;left:-16px;top:0;width:108px;height:108px;background:url(./icons/hanpun.webp) 80% 66.667%/600% 400% no-repeat;transform:translateX(67px)}
+#hi .road i{position:absolute;left:-16px;top:0;width:108px;height:108px;background:url(./icons/hanpun.webp) 80% 66.667%/600% 400% no-repeat;transform:translateX(67px);transform-origin:50% 100%}.yay #hi .road i{transform:translateX(134px)}
 #hi .road span{display:block;height:12px;border-radius:6px;background:var(--field);overflow:hidden}#hi .road span::before{content:'';display:block;height:100%;border-radius:6px;background:var(--btn)}
-@media(prefers-reduced-motion:no-preference){#hi .road i{animation:step .42s step-end infinite,road 3s linear both}#hi .road span::before{animation:fill 3s linear both}
-@keyframes road{from{transform:none}to{transform:translateX(134px)}}@keyframes fill{from{transform:translateX(-100%)}to{transform:none}}}
+@media(prefers-reduced-motion:no-preference){#hi .road i{animation:step .42s step-end infinite,road 2.4s linear both}#hi .road span::before{animation:fill 2.4s linear both}
+.yay #hi .road i{animation:grin 1.3s step-end both,yay .5s .14s ease-out}.yay #hi p{animation:tada .3s ease-out}
+/* 첫 화면이 떠오르며 사라지고, 같은 배경 위로 아이디 칸이 올라온다 */
+.hi.bye #hi>*{animation:away .3s ease-in both}.bye #who{animation:come .42s .3s cubic-bezier(.2,.7,.3,1) both}.bye #who::backdrop{animation:dim .3s .3s both}
+@keyframes road{from{transform:none}to{transform:translateX(134px)}}@keyframes fill{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes grin{0%{background-position:20% 66.667%}8%{background-position:40% 66.667%}14%,42%,70%,100%{background-position:80% 66.667%}28%,56%{background-position:100% 66.667%}}
+@keyframes yay{0%,100%{transform:translateX(134px)}18%{transform:translateX(134px) scale(1.06,.93)}50%{transform:translateX(134px) translateY(-14px) scale(.97,1.04)}82%{transform:translateX(134px) scale(1.04,.96)}}
+@keyframes tada{from{opacity:0;transform:scale(.7)}60%{opacity:1;transform:scale(1.08)}}@keyframes away{to{opacity:0;transform:translateY(-16px)}}@keyframes come{from{opacity:0;transform:translateY(22px)}}@keyframes dim{from{opacity:0}}}
