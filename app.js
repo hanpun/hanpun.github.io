@@ -117,7 +117,7 @@ function drawPlan(force){
   $('mixed').hidden=!(draft.old&&draft.invest);
   const mv=toSafe();$('toSafe').hidden=!mv.length;$('toSafe').textContent=mv.length?`${mv[0].name}${mv.length>1?` 외 ${mv.length-1}개`:''} 여기로 옮기기`:'';
   const nx=Object.keys(plans).sort().find(k=>k>month);
-  $('from').textContent=nx?`지금 보는 ${+month.slice(5)}월 계획이에요. ${+nx.slice(5)}월은 따로 적은 계획으로 계산돼요.`:`지금 보는 ${+month.slice(5)}월과 그다음 달에 적용돼요. 지난 달은 바뀌지 않아요.`;
+  $('from').textContent=nx?`지금 보는 ${+month.slice(5)}월 계획이에요.\n${+nx.slice(5)}월은 따로 적은 계획으로 계산돼요.`:`지금 보는 ${+month.slice(5)}월과 그다음 달에 적용돼요.\n지난 달은 바뀌지 않아요.`;
   $('carry').checked=carry;
   document.querySelectorAll('#plan input,#plan button').forEach(e=>e.disabled=!(live.plans&&live.settings));
   $('save').disabled=!db||sending;
