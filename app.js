@@ -145,13 +145,20 @@ function draw(){
   h+=[1,10,20,n].map(d=>`<text x="${x(d-.5)}" y="${H-4}" text-anchor="${d===1?'start':d===n?'end':'middle'}">${tag(d)}</text>`).join('');
   if(big&&hi>lo&&big.amt/(hi-lo)>.15){const d=nth(big.date);h+=`<text id="big" x="${x(d-.5)+9}" y="${y(v[d-1])+14}" style="fill:var(--ink)">${esc(big.name)} −${won(big.amt)}</text>`}
   s.innerHTML=h;
-  const b=$('big');if(b){const w=b.getComputedTextLength();if(+b.getAttribute('x')+w>W)b.setAttribute('x',Math.max(0,W-w))}
+  // 큰 지출 이름은 선과 글자가 지나가지 않는 첫 자리에 적는다. 다 막히면 원래 자리에 적는다
+  const b=$('big');if(b){
+    const w=b.getComputedTextLength(),r=+b.getAttribute('x'),d=nth(big.date),l=r-18-w,A=y(v[d-1]),B=y(v[d]),head=s.querySelector('text').getComputedTextLength(),h0=y(start)-9;
+    const free=([a,c])=>{const t=c-13,m=c+5,e=a+w;if(a<0||e>W||t<0||m>H-18||a<head+6&&t<h0+4&&m>h0-12)return false;
+      for(let k=0;k<=end;k++){const p=k?x(k-.5):0,q=k<end?x(k+.5):x(end)+6,Y=y(v[k]),Q=k?y(v[k-1]):Y;if(Y>t&&Y<m&&p<e&&q>a||p>a&&p<e&&Math.max(Y,Q)>t&&Math.min(Y,Q)<m)return false}return true};
+    const at=[[r,A+14],[l,A+14],[r-9,A-9],[W-w,A-9],[r,B-9],[l,B-9],[l,B],[W-w,A+20]].find(free)||[r+w>W?Math.max(0,W-w):r,A+14];b.setAttribute('x',at[0]);b.setAttribute('y',at[1])}
   // 한푼이: 오늘 쓸 수 있는 돈을 넘겼거나 남은 돈이 마이너스면 화내고, 기록이 없으면 잔다
   const outs=list.filter(e=>!e.income),spent=add(outs.filter(e=>e.date===t)),left=no(until(month))-no(t)+1;
-  HanpunCat.show({on:cat,W,z,key:month,out:add(outs),mood:!list.length?'nap':L.bal<0||month===cur&&spent*left>L.bal+spent?'mad':'joy',busy:tall=>{
-    const o=[],top=z-tall;
-    for(let d=0;d<=end;d++){const l=d?x(d-.5):0,Y=y(v[d]),Q=d?y(v[d-1]):Y;if(Y>top&&Y<z)o.push([l,d<end?x(d+.5):x(end)+7]);if(Math.max(Y,Q)>top&&Math.min(Y,Q)<z)o.push([l-2,l+2])}
-    s.querySelectorAll('text').forEach(e=>{const r=e.getBBox();if(r.y+r.height>top&&r.y<z)o.push([r.x-4,r.x+r.width+4])});return o}});
+  HanpunCat.show({on:cat,W,floors:[z,H-20],key:month,out:add(outs),mood:!list.length?'nap':L.bal<0||month===cur&&spent*left>L.bal+spent?'mad':'joy',busy:(tall,at)=>{
+    const o=[],top=at-tall,low=at-1.5,g=s.getBoundingClientRect(),avoid=r=>{if(r.width&&r.bottom-g.top>top&&r.top-g.top<at)o.push([r.left-g.left-4,r.right-g.left+4])};
+    for(let d=0;d<=end;d++){const l=d?x(d-.5):0,Y=y(v[d]),Q=d?y(v[d-1]):Y;if(Y>top&&Y<low)o.push([l,d<end?x(d+.5):x(end)+7]);if(Math.max(Y,Q)>top&&Math.min(Y,Q)<low)o.push([l-2,l+2])}
+    s.querySelectorAll('text').forEach(e=>avoid(e.getBoundingClientRect()));
+    for(const id of['bal','say','toFix']){const r=document.createRange();r.selectNodeContents($(id));for(const q of r.getClientRects())avoid(q)}
+    return o}});
 }
 
 // ---- 저장 ----
@@ -383,7 +390,7 @@ $('gear').onclick=()=>openSet();$('toBk').onclick=()=>openSet('bkBox');$('setX')
 
 // ---- 문제 알리기: 누를 때만 구글 폼을 연다 ----
 // BUG에는 폼의 "미리 채워진 링크"를 넣는다. 쓰는 환경 칸에 ENV라고 적어서 만든 링크여야 한다. NAME은 올릴 때마다 리비전 노트와 같게 고친다
-const NAME='v0.8',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
+const NAME='v0.8.1',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
 // 버전과 기기 종류만 담는다. 아이디, 기록, 금액은 넣지 않는다
 function env(){
   const u=navigator.userAgent,has=(r,n)=>r.test(u)&&n;
