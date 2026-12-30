@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- 이 사이트의 파일 말고는 아무것도 불러오거나 보내지 못하게 막는다 (광고, 추적 코드 포함) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>한푼 가계부 - 한 푼까지 맞는 무료 가계부</title>
 <meta name="description" content="한푼은 수식도 가입도 필요 없는 자취생 가계부예요. 월세와 생활비를 적으면 한 달 용돈이 나오고, 쓸 때마다 적으면 남은 돈이 바로 보여요. 광고와 구독이 없는 무료 가계부예요.">
@@ -16,7 +16,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
-<link rel="stylesheet" href="./style.css?v=2">
+<link rel="stylesheet" href="./style.css?v=3">
 </head>
 <body>
 <p id="note" role="status" hidden></p>
@@ -32,6 +32,8 @@
   </section>
   <form id="f" autocomplete="off">
     <h2 id="ft">기록하기</h2>
+    <button id="shPick" type="button">스크린샷 불러오기</button><input type="file" id="shFile" accept="image/*" aria-label="스크린샷 고르기" hidden>
+    <p class="res" id="shTip">컴퓨터에서는 Ctrl+V로 붙여넣어도 돼요.</p>
     <div class="seg"><label><input type="radio" name="k" id="kOut" checked><span>쓴 돈</span></label><label><input type="radio" name="k" id="kIn"><span>들어온 돈</span></label></div>
     <label for="amt">금액 (원)</label><input id="amt" class="money" inputmode="numeric" placeholder="0">
     <div class="two"><div><label for="nm">내용</label><input id="nm" maxlength="60" placeholder="예: 커피"></div>
@@ -124,6 +126,13 @@
       <div class="acts"><button class="go" type="submit">이대로 시작</button><button id="sNo" type="button">나중에</button></div></div>
   </form>
 </dialog>
+<dialog id="shot" aria-labelledby="shT">
+  <h2 id="shT"></h2><p id="shP" role="status"></p>
+  <details id="shAll" hidden><summary>사진 전체 보기</summary><img id="shFull" alt="불러온 스크린샷"></details>
+  <div id="shList"></div>
+  <p class="res" id="shSkip" hidden></p>
+  <div class="acts" id="shActs"><button class="go" id="shGo" type="button"></button><button id="shNo" type="button">닫기</button></div>
+</dialog>
 <dialog id="ask" aria-labelledby="askT"><p id="askT"></p><div class="acts"><button class="go" id="askY" type="button"></button><button id="askN" type="button">취소</button></div></dialog>
 <dialog id="guide" aria-labelledby="gT" aria-describedby="gP">
   <span id="hole"></span>
@@ -132,7 +141,8 @@
 </dialog>
 <div id="toast" role="status" hidden><span></span><button hidden>되돌리기</button></div>
 <noscript><p class="band">이 가계부는 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
-<script src="./store.js?v=2"></script>
-<script src="./app.js?v=2"></script>
+<script src="./store.js?v=3"></script>
+<script src="./shot.js?v=3"></script>
+<script src="./app.js?v=3"></script>
 </body>
 </html>

@@ -99,6 +99,15 @@ details p{color:var(--soft);font-size:14px;margin-bottom:10px}
 @media(min-width:860px){.hero{grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr)}.low{grid-template-columns:1fr 1fr}}
 
 /* ---- 공개용에서 더한 것 ---- */
+#shPick{width:100%;background:var(--dusk);color:#1a0f1f;font-weight:700}#shPick:hover{background:#a592bd}
+@media(hover:none){#shTip{display:none}}
+#shot{border:0;border-radius:14px;background:var(--band);color:var(--ink);padding:24px 20px;width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}
+#shot::backdrop{background:#0d0610d1}#shot h2{margin-bottom:6px}#shot>p{color:var(--soft);font-size:15px}
+.shot{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:14px}.shot.ask{border-color:var(--rose)}
+.shot img{display:block;width:100%;border-radius:6px}.shot .flag{color:var(--rose);font-size:14px;margin-top:8px}
+.shot .chk{margin-top:4px}.shot .two label{display:block;font-size:14px;color:var(--soft);margin:8px 0 5px}
+select{font:inherit;color:inherit;width:100%;height:46px;background:var(--field);border:1px solid transparent;border-radius:8px;padding:0 10px}
+#shActs{position:sticky;bottom:-24px;background:var(--band);margin:14px -20px -24px;padding:12px 20px 20px;border-top:1px solid var(--line)}
 #owner{color:var(--soft);margin-top:12px;overflow-wrap:anywhere}#owner+#bal{margin-top:0}
 .tell{color:var(--soft);font-size:14px;margin:0 0 10px}
 #meLine{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin-bottom:8px}#meLine span{overflow-wrap:anywhere}#me{color:var(--ink);font-weight:500}
@@ -130,3 +139,5 @@ button.file{position:relative;overflow:hidden}
 #sTotal .acts{margin-top:8px}
 #ask p{margin-bottom:18px;white-space:pre-line}
 @media all and (display-mode:standalone){body{padding-top:env(safe-area-inset-top)}}
+#shAll{margin-top:10px}#shFull{display:block;width:100%;border-radius:8px}
+.shot .two{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}.shot input[type=date]{padding:0 8px}

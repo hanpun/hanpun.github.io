@@ -391,6 +391,10 @@ $('swId').onclick=()=>{if(dirty)savePlan();chain.then(()=>location.reload())};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(slot!==null&&hidAt&&Date.now()-hidAt>=AWAY)gate()});
 addEventListener('pageshow',ev=>{if(ev.persisted&&slot!==null)gate()});
 
+// ---- 스크린샷 ----
+if(typeof HanpunShot!=='undefined'&&$('shPick'))HanpunShot.init({won,int,today,toast,ready:()=>!!db&&!!live.entries&&!locked,entries:()=>entries,
+  add:(e,n)=>put({...e,id:newId(),at:Date.now()+n}),done:(d,n)=>{go(d.slice(0,7));toast(n+'건 추가했어요.')}});
+
 // ---- 시작 ----
 let asked=false;
 const say=m=>{$('note').textContent=m;$('note').hidden=!m};
