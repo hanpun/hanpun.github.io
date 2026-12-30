@@ -16,10 +16,11 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
-<link rel="stylesheet" href="./style.css?v=4">
+<link rel="stylesheet" href="./style.css?v=5">
 </head>
 <body>
 <p id="note" role="status" hidden></p>
+<p id="up" role="status" hidden><span>새 버전이 나왔어요.</span><button type="button">새로 고침</button></p>
 <header class="band"><div class="in hero">
   <section aria-label="남은 돈">
     <div class="top"><div style="display:flex;align-items:center;gap:8px"><h1>한푼</h1><button class="link" id="help" type="button">사용법</button></div>
@@ -53,7 +54,7 @@
 
 <main class="band" style="background:var(--band)"><div class="in low">
   <section>
-    <h2>기록</h2>
+    <div class="hd"><h2>기록</h2><button class="link" id="delAll" type="button" hidden>모두 삭제</button></div>
     <div id="list"></div>
     <details id="imp"><summary>메모에서 한꺼번에 가져오기</summary>
       <p>메모장에 적은 대로 붙여넣으세요. 넣기 전에 먼저 보여 드려요.</p>
@@ -144,11 +145,11 @@
   <section id="tip"><span id="gN"></span><p><span id="gT"></span><br><span id="gP"></span></p>
     <div><button id="gNo" type="button">건너뛰기</button><button id="gGo" type="button" autofocus>다음</button></div></section>
 </dialog>
-<div id="toast" role="status" hidden><span></span><button hidden>되돌리기</button></div>
+<div id="toast" role="status" popover="manual" hidden><span></span><button hidden>되돌리기</button></div>
 <noscript><p class="band">이 가계부는 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
-<script src="./store.js?v=4"></script>
-<script src="./shot.js?v=4"></script>
-<script src="./memo.js?v=4"></script>
-<script src="./app.js?v=4"></script>
+<script src="./store.js?v=5"></script>
+<script src="./shot.js?v=5"></script>
+<script src="./memo.js?v=5"></script>
+<script src="./app.js?v=5"></script>
 </body>
 </html>

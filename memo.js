@@ -137,7 +137,11 @@ const HanpunMemo=(()=>{
     };
     const pieces=l=>{const a=OLD.test(l)?[l]:l.split(/\s+(?=\d{1,2}(?:\/\d{1,2}|월\s?\d{1,2}일)[\s(])/);return a.length>1&&a.every(q=>tokens(when(q,ctx,now).text).some(x=>x.v>=100))?a:[l]};
     ctx.year=(m,d)=>y0(m,d,ctx.i);let y0=(m,d)=>now.getFullYear(); // 줄을 나눌 때는 연도가 필요 없다
-    const lines=text.normalize('NFC').split(/\r?\n/).flatMap(pieces);y0=years(lines,now);
+    // 앞 글 끝에 이어 붙여 넣어 "1월 가계부한달에 300"처럼 붙은 줄은 떼고, 메모 전체를 두 번 붙여넣었으면 한 번만 읽는다
+    let list0=text.normalize('NFC').replace(/^([^\S\n]*\d{1,2}월[^\S\n]*가계부)(?=[^\s:=\-)\]])/gm,'$1\n').split(/\r?\n/);
+    const full=list0.map(l=>l.trim()).filter(Boolean),half=full.length/2;
+    if(half>=5&&Number.isInteger(half)&&full.slice(0,half).join('\n')===full.slice(half).join('\n'))list0=full.slice(0,half);
+    const lines=list0.flatMap(pieces);y0=years(lines,now);
     for(const [li,raw] of lines.entries()){ctx.i=li;
       const src=raw.replace(/\s+/g,' ').trim();if(!src)continue;
       if(!/[가-힣A-Za-z\d]/.test(src)){ctx.day=ctx.last='';continue} // ===== 같은 줄
@@ -180,7 +184,7 @@ const HanpunMemo=(()=>{
       const small=x.bare&&!x.sign&&!d.date&&(v<1000&&(monthly||PAY.test(name)||SAVE.test(name))||v<100&&FIX.test(name));
       if(small){v*=1e4;extra={flag:'만원으로 읽었어요.',hard:true}}else if(x.tiny){push({src,kind:'',amt:0,name,date:d.date||ctx.day||base(ctx.m),flag:'금액을 찾지 못했어요.',hard:!!(d.date||ctx.day)});continue}
       if(monthly){ // 이름 없이 "한달에 300": 맨 앞이면 수입, 뒤쪽이면 계산한 결과다
-        if(!planned()&&!ctx.book)push({src,kind:'salary',amt:v,weak:true,flag:'한 달 수입으로 봤어요.',hard:true});
+        if(small||!planned()&&!ctx.book)push({src,kind:'salary',amt:v,weak:true,flag:'한 달 수입으로 봤어요.',hard:true});
         else{if(!ctx.book)aim.push(v);push({src,kind:'',amt:v,flag:'계산으로 나오는 돈이라 넣지 않아요.'})}
         continue;
       }
@@ -190,6 +194,8 @@ const HanpunMemo=(()=>{
     // "고정비 50만원" 아래에 항목이 이어지면 앞의 것은 합계다
     out.forEach((r,i)=>{if(r.title!==undefined&&out[i+1]?.kind==='fixed'){r.kind='';r.flag='아래 항목의 합계라 넣지 않아요.'}});
     if(planned())for(const r of out)if(r.loose&&r.kind==='out'){r.kind='fixed';r.guess=false;r.hard=true;r.flag='매달 나가는 돈이 맞는지 골라 주세요.'}
+    // 똑같은 줄이 두 번 있으면 계획에는 한 번만 넣는다. 날짜가 있는 기록은 같은 날 두 번 썼을 수 있어서 그대로 둔다
+    const once=new Set();for(const r of out)if(['salary','invest','fixed','plus'].includes(r.kind)){const k=r.kind+sq(r.src)+r.amt;if(once.has(k)){r.kind='';r.hard=false;r.flag='똑같은 줄이 있어서 한 번만 넣어요.'}else once.add(k)}
     settle(out,aim,plan,calc);match(out,plan,entries);
     return{rows:out,targets:[...new Set(aim)]};
   }
@@ -303,7 +309,7 @@ const HanpunMemo=(()=>{
     if(i>=0){for(let e=$('mmK'+i);e;e=e.parentElement)if(e.tagName==='DETAILS')e.open=true;$((rows[i].amt?'mmD':'mmA')+i).focus();return app.toast(rows[i].amt?'날짜를 적어 주세요.':'금액을 적어 주세요.')}
     const pl=rows.filter(isPlan),lg=rows.filter(isLog);busy=true;total();
     try{await app.save(pl.length?merge(app.plan(),pl):null,lg.map(r=>({date:r.date,name:r.name,amt:r.amt,income:r.kind==='in'})),pl.length);$('memo').close()}
-    catch(e){console.error(e);$('memo').close();app.toast('일부만 저장했어요. 다시 누르면 남은 것만 넣어요.')}
+    catch(e){console.error(e);$('memo').close();app.toast('저장하지 못했어요. 메모는 그대로 있으니 다시 해 주세요.')}
     busy=false;
   }
   function init(a){app=a;$('mmGo').onclick=save;$('mmNo').onclick=()=>$('memo').close()}

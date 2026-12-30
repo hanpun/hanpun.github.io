@@ -58,6 +58,8 @@ const HanpunStore=(()=>{
         delete:async()=>write(d=>{delete d[p]}),
         onSnapshot:f=>watch(()=>f(snap(p)))}),
       collection:c=>({onSnapshot:f=>watch(()=>f({docs:Object.keys(docs).filter(k=>k.startsWith(c+'/')).sort().map(snap)}))}),
+      // 여러 건을 한 번에 넣고 지운다. 중간에 멈춰 일부만 바뀌는 일이 없다
+      bulk:async(set,del=[])=>write(d=>{Object.assign(d,check(pack(set)));del.forEach(p=>{delete d[p]})}),
       dump:()=>pack(load()),
       replace:d=>save(check(pack(d)))};
   }
