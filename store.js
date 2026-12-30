@@ -9,6 +9,7 @@ const HanpunStore=(()=>{
   const day=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s);if(!m)return false;const d=new Date(+m[1],m[2]-1,+m[3]);return d.getMonth()===m[2]-1&&d.getDate()===+m[3]};
   const need=(ok,what)=>{if(!ok)throw err('broken',new Error('잘못된 값: '+what))};
   const won=(n,what)=>{need(Number.isInteger(n)&&n>=0&&n<=MAX,what);return n};
+  const theme=t=>t&&[t.bg,t.ui].every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c))?{bg:t.bg,ui:t.ui}:null;
   const text=(s,what)=>{need(typeof s==='string'&&s.length<=200,what);return s};
   const rows=(a,what)=>{need(Array.isArray(a)&&a.length<=200,what);return a.map(x=>({name:text(x.name,what),amt:won(x.amt,what)}))};
   // 저장본과 백업 파일을 한 줄씩 확인하고, 아는 항목만 새로 만들어 돌려준다
@@ -20,7 +21,7 @@ const HanpunStore=(()=>{
       if(kind==='entries'){need(day(d.date)&&d.amt>0,path);out[path]={date:d.date,name:text(d.name,path),amt:won(d.amt,path),income:d.income===true,at:Number.isFinite(d.at)?d.at:0}}
       else if(kind==='plans'){need(day(id+'-01'),path);out[path]={...Object.fromEntries(['salary','invest','lunchPrice','lunchDays','lunchPoint'].map(k=>[k,won(d[k]??0,path+' '+k)])),fixed:rows(d.fixed??[],path),plus:rows(d.plus??[],path)}}
       else if(kind==='adjust'){need(day(id+'-01')&&['carry','spread','invest'].includes(d.way),path);out[path]={way:d.way}}
-      else if(path==='settings/main')out[path]={carry:d.carry!==false,seen:d.seen===2?2:0,setup:d.setup===true};
+      else if(path==='settings/main')out[path]={carry:d.carry!==false,seen:d.seen===2?2:0,setup:d.setup===true,...(theme(d.theme)?{theme:theme(d.theme)}:{})};
       else need(false,path);
     }
     return out;

@@ -13,7 +13,7 @@ const md=d=>+d.slice(5,7)+'월 '+ +d.slice(8)+'일';
 const blank=()=>({salary:0,invest:0,lunchPrice:0,lunchDays:0,lunchPoint:0,fixed:[],plus:[]});
 const F={salary:'salary',invest:'invest',lp:'lunchPrice',ld:'lunchDays',lpt:'lunchPoint'};
 
-let db=null,plans={},entries=[],carry=true,seen=true,adj={},live={},month=today().slice(0,7),editing=null,dateTouched=false;
+let db=null,plans={},entries=[],carry=true,seen=true,theme=null,adj={},live={},month=today().slice(0,7),editing=null,dateTouched=false;
 const got={},ready=()=>got.plans&&got.entries&&got.settings&&got.adjust;
 let sending=false,nid=null,lastDay=today();
 let setup=false;
@@ -93,7 +93,7 @@ function drawList(list){
   }).join('')||'<p class="none">이 달에는 아직 기록이 없어요.</p>';
   if($('delAll'))$('delAll').hidden=!list.length;
 }
-const line=(k,x,i)=>`<div class="pl"><input id="${k}N${i}" data-k="${k}" data-i="${i}" data-p="name" maxlength="40" value="${esc(x.name)}" placeholder="${k==='plus'?'예: 페이백':'항목 이름'}" aria-label="항목 이름"><input id="${k}A${i}" class="money" inputmode="numeric" data-k="${k}" data-i="${i}" data-p="amt" value="${won(x.amt)}" aria-label="${esc(x.name||'항목')} 금액"><button class="x" data-rm="${k}" data-i="${i}" aria-label="${esc(x.name||'항목')} 삭제">×</button></div>`;
+const line=(k,x,i)=>`<div class="pl"><textarea rows="1" id="${k}N${i}" data-k="${k}" data-i="${i}" data-p="name" maxlength="40" placeholder="${k==='plus'?'예: 페이백':'항목 이름'}" aria-label="항목 이름" class="ln" enterkeyhint="next">${esc(x.name)}</textarea><textarea rows="1" id="${k}A${i}" class="ln money" inputmode="numeric" data-k="${k}" data-i="${i}" data-p="amt" aria-label="${esc(x.name||'항목')} 금액" enterkeyhint="next">${won(x.amt)}</textarea><button class="x" data-rm="${k}" data-i="${i}" aria-label="${esc(x.name||'항목')} 삭제">×</button></div>`;
 function drawPlan(force){
   const src=plans[planId(month)]||blank(),sig=month+JSON.stringify(src);
   const busy=dirty||($('plan').contains(document.activeElement)&&shown.slice(0,7)===month);
@@ -103,8 +103,8 @@ function drawPlan(force){
     for(const k of['fixed','plus'])$(k).innerHTML=draft[k].map((x,i)=>line(k,x,i)).join('');
   }
   const c=calc(draft),tot=Math.max(draft.salary,draft.invest+c.fixed,1);
-  $('bar').innerHTML=[[draft.invest,'#8f7aa8'],[c.fixed,'#fff'],[Math.max(0,c.free),'#ff8fa3']].map(([n,b])=>`<i style="width:${n/tot*100}%;background:${b}"></i>`).join('');
-  $('key').innerHTML=[['저축·투자',draft.invest,'#8f7aa8'],['고정비',c.fixed,'#fff'],['자유롭게 쓰는 돈',c.free,'#ff8fa3'],['돌려받는 돈',c.plus,''],['한 달 용돈',c.allow,'']]
+  $('bar').innerHTML=[[draft.invest,'var(--dusk)'],[c.fixed,'var(--ink)'],[Math.max(0,c.free),'var(--btn)']].map(([n,b])=>`<i style="width:${n/tot*100}%;background:${b}"></i>`).join('');
+  $('key').innerHTML=[['저축·투자',draft.invest,'var(--dusk)'],['고정비',c.fixed,'var(--ink)'],['자유롭게 쓰는 돈',c.free,'var(--btn)'],['돌려받는 돈',c.plus,''],['한 달 용돈',c.allow,'']]
     .map(([a,n,b])=>`<div><span${b?` style="--c:${b}"`:''}>${a}</span><span class="num">${won(n)}원</span></div>`).join('');
   const raw=draft.lunchPrice*draft.lunchDays;
   $('lres').textContent=`${won(raw)}원에서 포인트 ${won(draft.lunchPoint)}원을 빼면 ${won(lunch(draft))}원이 나가요.`;
@@ -123,12 +123,12 @@ function draw(){
   const hi=Math.max(0,...v)||1,lo=Math.min(0,...v),y=a=>26+(hi-a)/(hi-lo||1)*(H-26-34),x=d=>d/n*W;
   let p=`M0 ${y(start)}`;for(let d=1;d<=end;d++)p+=`H${x(d-.5)}V${y(v[d])}`;p+=`H${x(end)}`;
   const z=y(0),q=Math.min(1,Math.max(0,z/H)),big=list.filter(e=>!e.income).sort((a,b)=>b.amt-a.amt)[0];
-  let h=`<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}"><stop offset="${q}" stop-color="#fff"/><stop offset="${q}" stop-color="#ff8fa3"/></linearGradient></defs>
-  <path d="${p}V${z}H0Z" fill="url(#g)" opacity=".13"/><path d="M0 ${z}H${W}" stroke="#8f7aa8" stroke-dasharray="3 5"/>
-  <path d="${p}" fill="none" stroke="url(#g)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x(end)}" cy="${y(v[end])}" r="5" fill="${v[end]<0?'#ff8fa3':'#fff'}"/>
+  let h=`<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}"><stop offset="${q}" style="stop-color:var(--ink)"/><stop offset="${q}" style="stop-color:var(--rose)"/></linearGradient></defs>
+  <path d="${p}V${z}H0Z" fill="url(#g)" opacity=".13"/><path d="M0 ${z}H${W}" style="stroke:var(--dusk)" stroke-dasharray="3 5"/>
+  <path d="${p}" fill="none" stroke="url(#g)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x(end)}" cy="${y(v[end])}" r="5" style="fill:var(--${v[end]<0?'rose':'ink'})"/>
   <text x="0" y="${y(start)-9}">시작 ${won(start)}원</text>`;
   h+=[1,10,20,n].map(d=>`<text x="${x(d-.5)}" y="${H-4}" text-anchor="${d===1?'start':d===n?'end':'middle'}">${d}일</text>`).join('');
-  if(big&&hi>lo&&big.amt/(hi-lo)>.15){const d=+big.date.slice(8);h+=`<text id="big" x="${x(d-.5)+9}" y="${y(v[d-1])+14}" style="fill:#fff">${esc(big.name)} −${won(big.amt)}</text>`}
+  if(big&&hi>lo&&big.amt/(hi-lo)>.15){const d=+big.date.slice(8);h+=`<text id="big" x="${x(d-.5)+9}" y="${y(v[d-1])+14}" style="fill:var(--ink)">${esc(big.name)} −${won(big.amt)}</text>`}
   s.innerHTML=h;
   const b=$('big');if(b){const w=b.getComputedTextLength();if(+b.getAttribute('x')+w>W)b.setAttribute('x',Math.max(0,W-w))}
 }
@@ -143,7 +143,7 @@ function toast(msg,undo){
 const cut=(s,n)=>(s?s.length>10?s.slice(0,10).trim()+'…':s:n)+' 삭제했어요.'; // 이름이 길어도 알림이 한 줄에 들어가게
 const fail=e=>{console.error(e);toast(e?.code==='quota_exceeded'?'저장 공간이 가득 찼어요.':'저장하지 못했어요. 잠시 뒤 다시 해 주세요.')};
 const put=e=>{const{id,...d}=e;return db.doc('entries/'+id).set(d)};
-const saveSet=()=>{const d={carry,seen:seen?2:0,setup};chain=chain.then(()=>db.doc('settings/main').set(d)).catch(fail)};
+const saveSet=()=>{const t=HanpunTheme.clean(theme),d={carry,seen:seen?2:0,setup,...(t?{theme:t}:{})};chain=chain.then(()=>db.doc('settings/main').set(d)).catch(fail)};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function savePlan(){
   if(!db||!live.plans)return;
@@ -203,6 +203,7 @@ $('plan').addEventListener('change',ev=>{
   if(ev.target.id==='carry'){carry=ev.target.checked;render();saveSet()}
   else if(dirty)savePlan();
 });
+$('plan').addEventListener('focusout',()=>{if(dirty)savePlan()});
 $('plan').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.add){const k=b.dataset.add;draft[k].push({name:'',amt:0});dirty=true;drawPlan(true);$(k+'N'+(draft[k].length-1)).focus()}
@@ -221,7 +222,7 @@ $('toFix').onclick=()=>$('fix').scrollIntoView({block:'start',behavior:matchMedi
 
 // ---- 처음 안내: 화면의 자리를 하나씩 비춘다 ----
 const steps=[
-  [()=>$('bal'),'남은 돈','이번 달에 쓸 수 있는 돈이에요. 분홍색이면 더 쓴 거예요.'],
+  [()=>$('bal'),'남은 돈','이번 달에 쓸 수 있는 돈이에요. 앞에 −가 붙으면 더 쓴 거예요.'],
   [()=>$('amt'),'기록하기','돈을 쓸 때마다 여기에 금액을 적고 추가를 누르세요.'],
   [()=>$('key'),'한 달 계획','수입에서 저축과 고정비를 빼면 용돈이 정해져요. 금액은 바로 아래에서 고쳐요.'],
   [()=>document.querySelector('.nav'),'달 바꾸기','다른 달을 볼 때 눌러요. 계획을 고치면 보고 있는 달부터 바뀌어요.'],
@@ -251,7 +252,7 @@ function endTour(){
   if(!seen&&db&&live.settings){seen=true;saveSet()}
 }
 addEventListener('scroll',place,{passive:true});addEventListener('resize',place);
-$('help').onclick=tour;
+$('help').onclick=()=>{$('set').close();tour()};
 $('gGo').onclick=()=>at<steps.length-1?step(at+1):endTour();
 $('gNo').onclick=endTour;
 $('guide').onclose=()=>{if(!$('guide').open)endTour()};
@@ -283,7 +284,7 @@ $('copy').onclick=()=>{
 
 // ---- 첫 설정 ----
 const presets=[['월세',''],['관리비',''],['공과금','전기, 가스, 수도'],['통신비',''],['교통비',''],['구독','넷플릭스, 음악 등']];
-$('sFix').innerHTML=presets.map(([n,d],i)=>`<div class="sr"><label for="sF${i}">${n}${d?`<small>${d}</small>`:''}</label><input id="sF${i}" class="money" inputmode="numeric" placeholder="0"></div>`).join('');
+$('sFix').innerHTML=presets.map(([n,d],i)=>`<div class="sr"><label for="sF${i}">${n}${d?`<small>${d}</small>`:''}</label><textarea rows="1" id="sF${i}" class="ln money" inputmode="numeric" placeholder="0" enterkeyhint="next"></textarea></div>`).join('');
 const setupPlan=()=>({...blank(),salary:int($('sIn').value),invest:int($('sSave').value),fixed:presets.map(([name],i)=>({name,amt:int($('sF'+i).value)})).filter(x=>x.amt)});
 function setupSum(){const n=calc(setupPlan()).allow;$('sOut').textContent=won(n)+'원'}
 $('sf').addEventListener('input',setupSum);
@@ -311,9 +312,39 @@ function hint(){
   h.hidden=false;
 }
 let installer=null,broken=false;
-addEventListener('beforeinstallprompt',ev=>{ev.preventDefault();installer=ev;$('inst').hidden=false});
-addEventListener('appinstalled',()=>$('inst').hidden=true);
-$('inst').onclick=()=>{installer?.prompt();installer=null;$('inst').hidden=true};
+// 앱처럼 설치하면 캡처 화면의 공유 버튼으로 바로 보낼 수 있다
+if(/Android/.test(navigator.userAgent)&&matchMedia('(display-mode:standalone)').matches)$('shTip').textContent='캡처하고 공유에서 한푼을 고르면 바로 읽어요.';
+addEventListener('beforeinstallprompt',ev=>{ev.preventDefault();installer=ev;$('instBox').hidden=false});
+addEventListener('appinstalled',()=>$('instBox').hidden=true);
+$('inst').onclick=()=>{installer?.prompt();installer=null;$('instBox').hidden=true};
+
+// ---- 한 줄 입력칸 ----
+// 안드로이드 크롬은 input에 글을 적을 때 키보드 위에 비밀번호, 카드, 주소 바를 띄우고 끌 방법을 주지 않는다. textarea에는 띄우지 않아서 한 줄짜리 textarea를 쓴다
+const isLn=e=>e?.matches?.('textarea.ln'),touch=matchMedia('(hover:none)').matches;
+function enterKey(el){
+  const l=[...(el.form||el.closest('dialog,#plan')||document).querySelectorAll('textarea.ln')].filter(e=>!e.disabled&&e.offsetParent),n=l[l.indexOf(el)+1];
+  if(el.form&&(!touch||!n))el.form.requestSubmit();else if(n)n.focus();else el.blur();
+}
+document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&isLn(ev.target)&&!ev.isComposing&&ev.keyCode!==229){ev.preventDefault();if(!ev.repeat)enterKey(ev.target)}});
+document.addEventListener('beforeinput',ev=>{if(isLn(ev.target)&&/^insert(LineBreak|Paragraph)$/.test(ev.inputType)){ev.preventDefault();enterKey(ev.target)}});
+document.addEventListener('input',ev=>{const e=ev.target;if(isLn(e)&&/[\r\n]/.test(e.value)){const i=e.selectionEnd;e.value=e.value.replace(/[\r\n]+/g,' ').trimEnd();e.setSelectionRange(i,i)}},true);
+
+// ---- 설정 ----
+const SW={bg:[['원래 보라','#1a0f1f'],['검정','#101114'],['짙은 회색','#25272d'],['남색','#0f1b2e'],['짙은 초록','#10211a'],['밤색','#241812'],['흰색','#ffffff'],['크림','#fbf5e9'],['연분홍','#fdecf0'],['연하늘','#e8f2fc'],['연두','#e9f5ea'],['연보라','#f0ebfb']],
+  ui:[['원래 분홍','#ff8fa3'],['빨강','#f0475b'],['주황','#ff8a3d'],['노랑','#ffd24a'],['연두','#9bd45b'],['초록','#2fbf80'],['청록','#22b8c4'],['하늘','#5cb8ff'],['파랑','#4277ff'],['보라','#9d7bff'],['자홍','#ef5fc6'],['회색','#a9afbb']]};
+for(const k in SW)$(k==='bg'?'swBg':'swUi').innerHTML=SW[k].map(([n,c])=>`<button type="button" data-k="${k}" data-c="${c}" aria-label="${n}" title="${n}" style="background:${c};color:${HanpunTheme.on(c)}"></button>`).join('');
+function paint(){
+  const t=HanpunTheme.now;
+  for(const b of document.querySelectorAll('.sw button'))b.setAttribute('aria-pressed',t[b.dataset.k]===b.dataset.c);
+  for(const[i,k]of[['cBg','bg'],['cUi','ui']]){const own=!SW[k].some(x=>x[1]===t[k]);$(i).value=t[k];$(i).nextElementSibling.style.background=own?t[k]:'';$(i).parentElement.classList.toggle('on',own)}
+  $('thNo').disabled=!HanpunTheme.clean(t);
+}
+function recolor(k,c,keepIt=true){HanpunTheme.show({...HanpunTheme.now,[k]:c});paint();if(keepIt&&db&&live.settings){theme=HanpunTheme.clean(HanpunTheme.now);saveSet()}}
+$('set').addEventListener('click',ev=>{const b=ev.target.closest('.sw button');if(b)recolor(b.dataset.k,b.dataset.c);else if(ev.target===$('set')&&ev.clientX&&ev.clientX<$('set').getBoundingClientRect().left)$('set').close()});
+for(const[i,k]of[['cBg','bg'],['cUi','ui']]){$(i).oninput=()=>recolor(k,$(i).value,false);$(i).onchange=()=>recolor(k,$(i).value)}
+$('thNo').onclick=()=>{HanpunTheme.show(null);recolor('bg',HanpunTheme.BASE.bg)};
+function openSet(at){if(dirty)savePlan();paint();$('set').showModal();$('set').scrollTop=0;$('setT').focus({preventScroll:true});if(at)$(at).scrollIntoView({block:'start'})}
+$('gear').onclick=()=>openSet();$('toBk').onclick=()=>openSet('bkBox');$('setX').onclick=()=>$('set').close();paint();
 
 // ---- 백업 ----
 function ask(text,yes){
@@ -339,12 +370,13 @@ $('rf').onchange=async()=>{
   let docs;try{docs=HanpunStore.check(JSON.parse(await f.text()))}catch(e){console.error(e);return toast('한푼 백업 파일이 아니거나 내용이 손상됐어요. 지금 기록은 그대로예요.')}
   const n=Object.keys(docs).filter(k=>k.startsWith('entries/')).length;
   if(!await ask(`백업에 있는 기록 ${n}건으로 바꿀까요?\n지금 이 아이디로 적은 기록 ${entries.length}건은 지워져요.`,'바꾸기'))return;
+  if(theme&&!docs['settings/main']?.theme)docs['settings/main']={carry,seen:seen?2:0,setup,...docs['settings/main'],theme}; // 색이 없는 옛 백업이면 지금 색을 그대로 쓴다
   if(broken){try{HanpunStore.recover(docs,slot);jump(slot)}catch(e){fail(e)}return}
   try{await chain;dirty=false;resetForm();db.replace(docs);toast(`기록 ${n}건을 불러왔어요.`)}catch(e){fail(e)}
 };
 $('wipe').onclick=async()=>{
   if(!db||!await ask(`${myName()} 아이디의 기록 ${entries.length}건과 한 달 계획을 모두 지울까요?\n아이디도 함께 지워지고, 되돌릴 수 없어요.`,'모두 지우기'))return;
-  try{await chain;dirty=false;HanpunStore.drop(slot);location.reload()}catch(e){fail(e)}
+  try{await chain;dirty=false;HanpunStore.drop(slot);HanpunTheme.use(null);location.reload()}catch(e){fail(e)}
 };
 
 // ---- 들어올 때마다 누구의 가계부인지 확인 ----
@@ -401,7 +433,22 @@ addEventListener('pageshow',ev=>{if(ev.persisted&&slot!==null)gate()});
 
 // ---- 스크린샷 ----
 if(typeof HanpunShot!=='undefined'&&$('shPick'))HanpunShot.init({won,int,today,toast,ready:()=>!!db&&!!live.entries&&!locked,entries:()=>entries,
-  add:(e,n)=>put({...e,id:newId(),at:Date.now()+n}),done:(d,n)=>{go(d.slice(0,7));toast(n+'건 추가했어요.')}});
+  // 그 달 계획에 이미 들어 있는 돈. 스크린샷의 같은 돈을 기록으로 또 넣지 않게 견준다
+  plan:m=>{const p=planOf(m);return[{name:'한 달 수입',amt:p.salary,income:true},{name:'저축·투자',amt:p.invest},...p.fixed,...p.plus.map(x=>({...x,income:true}))].filter(x=>x.amt)},
+  // 한 번에 넣고, 되돌리기도 한 번에 한다. 토스처럼 위에 있던 기록이 위에 오게 차례를 매긴다
+  add:async list=>{
+    const at=Date.now(),set=Object.fromEntries(list.map((e,i)=>['entries/'+newId(),{...e,at:at+list.length-1-i}]));await chain;await db.bulk(set);
+    if(!list.some(e=>e.date.slice(0,7)===month))go(list[0].date.slice(0,7));
+    toast(list.length+'건 추가했어요.',()=>db.bulk({},Object.keys(set)).then(()=>toast('되돌렸어요.'),fail));
+  }});
+
+// 폰의 공유 메뉴에서 한푼으로 보낸 사진. 아이디를 확인하고 다른 창이 모두 닫히면 바로 읽는다
+let parcel=null;
+if(/[?&]shared/.test(location.search)){try{history.replaceState(null,'','./')}catch{}}
+if(window.caches)caches.open('share-hanpun').then(async c=>{
+  const l=[];for(const k of await c.keys()){const r=await c.match(k),b=await r.blob();l.push(new File([b],decodeURIComponent(r.headers.get('x-name')||'photo'),{type:b.type,lastModified:+r.headers.get('x-time')||0}))}
+  await caches.delete('share-hanpun');if(l.length){parcel=l;const t=setInterval(()=>{if(!db||!live.entries||!live.plans||locked||document.querySelector('dialog[open]'))return;clearInterval(t);const f=parcel;parcel=null;HanpunShot.open(f)},300)}
+}).catch(e=>console.error(e));
 
 if(typeof HanpunMemo!=='undefined'&&$('memo'))HanpunMemo.init({won,int,toast,calc,day:defDate,month:()=>month,plan:()=>planOf(month),entries:()=>entries,save:takeMemo,
   flush:()=>{if(dirty)savePlan()},ready:()=>!!db&&!!live.entries&&!!live.plans&&!locked});
@@ -413,7 +460,7 @@ const kept=k=>{try{const v=sessionStorage.getItem(k);sessionStorage.removeItem(k
 function renew(){if($('paste').value.trim())keep('hanpun:memo',$('paste').value);if(dirty)savePlan();chain.then(()=>slot!==null&&!locked?jump(slot):location.reload())}
 function offer(){
   if(!newer)return;let done='';try{done=sessionStorage.getItem('hanpun:up')}catch{}
-  const typing=editing||dirty||sending||['amt','nm','paste'].some(i=>$(i).value.trim())||$('who').open&&$('wIn').value.trim()||[...document.querySelectorAll('dialog[open]')].some(d=>d.id!=='who');
+  const typing=parcel||editing||dirty||sending||['amt','nm','paste'].some(i=>$(i).value.trim())||$('who').open&&$('wIn').value.trim()||[...document.querySelectorAll('dialog[open]')].some(d=>d.id!=='who');
   if(!typing&&done!==String(newer)&&keep('hanpun:up',newer))return renew();
   if($('up'))$('up').hidden=false;
 }
@@ -434,13 +481,13 @@ function start(s){
 slot=s;showOwner();backupLine();
 try{db=HanpunStore.open(slot)}catch(e){
   console.error(e);broken=e.code==='broken';
-  say(broken?'저장된 기록을 읽지 못했어요. 원본은 지우지 않고 그대로 두었어요. 백업 파일이 있다면 불러와 주세요.':'이 브라우저에서는 기록을 저장할 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요.');
+  say(broken?'저장된 기록을 읽지 못했어요. 원본은 지우지 않고 그대로 두었어요. 백업 파일이 있다면 설정에서 불러와 주세요.':'이 브라우저에서는 기록을 저장할 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요.');
 }
 if(db){
   const ok=k=>{got[k]=live[k]=true;render();count();if(ready()&&!asked){asked=true;first()}};
   db.collection('plans').onSnapshot(q=>{plans=Object.fromEntries(q.docs.map(d=>[d.id,{...blank(),...d.data()}]));ok('plans')});
   db.collection('entries').onSnapshot(q=>{entries=q.docs.map(d=>({...d.data(),id:d.id}));ok('entries')});
-  db.doc('settings/main').onSnapshot(d=>{const v=d.data()||{};carry=v.carry??true;seen=v.seen===2;setup=!!v.setup;ok('settings')});
+  db.doc('settings/main').onSnapshot(d=>{const v=d.data()||{};carry=v.carry??true;seen=v.seen===2;setup=!!v.setup;theme=v.theme||null;HanpunTheme.use(theme);paint();ok('settings')});
   db.collection('adjust').onSnapshot(q=>{adj=Object.fromEntries(q.docs.map(d=>[d.id,d.data().way]));ok('adjust')});
   navigator.storage?.persist?.().catch(()=>{});
 }

@@ -270,8 +270,8 @@ const HanpunMemo=(()=>{
   function card(r,i){
     const d=document.createElement('details');d.className='mm';d.open=r.box==='ask';
     d.innerHTML=`<summary><span><b></b><small></small></span><span class="num"></span></summary><p class="flag"></p><p class="src"></p>
-      <div class="two"><div><label for="mmK${i}">종류</label><select id="mmK${i}">${KIND.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></div><div><label for="mmA${i}">금액 (원)</label><input id="mmA${i}" class="money" inputmode="numeric"></div></div>
-      <div class="two"><div><label for="mmN${i}">내용</label><input id="mmN${i}" maxlength="60"></div><div><label for="mmD${i}">날짜</label><input id="mmD${i}" type="date"></div></div>`;
+      <div class="two"><div><label for="mmK${i}">종류</label><select id="mmK${i}">${KIND.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></div><div><label for="mmA${i}">금액 (원)</label><textarea rows="1" id="mmA${i}" class="ln money" inputmode="numeric" enterkeyhint="next"></textarea></div></div>
+      <div class="two"><div><label for="mmN${i}">내용</label><textarea rows="1" id="mmN${i}" maxlength="60" class="ln" enterkeyhint="next"></textarea></div><div><label for="mmD${i}">날짜</label><input id="mmD${i}" type="date"></div></div>`;
     const q=s=>d.querySelector(s),K=q('select'),A=q('.money'),NM=q(`#mmN${i}`),D=q(`#mmD${i}`);
     q('.src').textContent='메모: '+r.src;
     const paint=()=>{

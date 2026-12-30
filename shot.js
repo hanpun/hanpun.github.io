@@ -3,7 +3,7 @@
 const HanpunShot=(()=>{
   const $=i=>document.getElementById(i),p2=n=>String(n).padStart(2,'0');
   const url=p=>new URL(p,document.baseURI).href;
-  let engWorker=null,worker=null,app=null,rows=[],busy=false,onProgress=()=>{};
+  let engWorker=null,worker=null,app=null,rows=[],head='',busy=false,onProgress=()=>{};
 
   // ---- 글자 읽는 프로그램은 처음 쓸 때만 불러온다 ----
   const start=lang=>Tesseract.createWorker(lang,1,{workerPath:url('./ocr/worker.min.js'),corePath:url('./ocr/tesseract-core-simd-lstm.wasm.js'),langPath:url('./ocr'),gzip:false,cacheMethod:'none',logger:m=>onProgress(m)});
@@ -17,10 +17,10 @@ const HanpunShot=(()=>{
   }
 
   // ---- 읽기 좋게 다듬기: 흑백, 어두운 화면은 뒤집기, 작은 사진은 키우기 ----
-  async function prepare(blob){
-    const im=await createImageBitmap(blob),k=Math.min(3,Math.max(1,1400/im.width),Math.sqrt(16e6/(im.width*im.height)));
-    const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-    const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);
+  function prepare(im,top,H){
+    const k=Math.min(3,Math.max(1,1400/im.width),Math.sqrt(16e6/(im.width*H)));
+    const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(H*k);
+    const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(im,0,top,im.width,H,0,0,c.width,c.height);
     const color=document.createElement('canvas');color.width=c.width;color.height=c.height;color.getContext('2d').drawImage(c,0,0);
     const d=x.getImageData(0,0,c.width,c.height),a=d.data,hist=new Uint32Array(256);
     for(let i=0;i<a.length;i+=4){const g=(a[i]*77+a[i+1]*150+a[i+2]*29)>>8;a[i]=g;hist[g]++}
@@ -119,8 +119,9 @@ const HanpunShot=(()=>{
   }
 
   const BAL=/잔\s*액|잔\s*고|누\s*적|한\s*도|합\s*계|총|거\s*래\s*후/;
-  function parse(ls,now=new Date(),gray=null){
-    const found=[];let date=null,head=null,ask='',cal=null;
+  // carry: 앞 조각에서 이어지는 날짜. 이어 읽는 조각에는 화면 위 달력이 없다
+  function parse(ls,now=new Date(),gray=null,carry=null){
+    const found=[];let date=carry?.date||null,head=carry?.head||null,ask=carry?.ask||'',cal=null;
     ls.forEach((l,li)=>{
       let s='';const at=[];l.w.forEach(w=>{if(s)s+=' ';at.push(s.length);s+=w.t});l.s=s;
       const d=dateIn(s,now);
@@ -132,7 +133,11 @@ const HanpunShot=(()=>{
       if(l.week)return;
       if(!head&&!d&&!hits.length){const m=flat.match(/(?:(20\d\d)년)?(\d{1,2})월(?!\d{1,2}일)/);if(m&&+m[2]>=1&&+m[2]<=12)head={y:+m[1]||0,m:+m[2]}}
       const only=!d&&flat.match(/^[^\d가-힣]{0,2}(\d{1,2})[일잃]?([일월화수목금토])[요묘][일을올읽]/)||!d&&!hits.length&&flat.match(/^(\d{1,2})일(?![차치간])/);
-      if(only){date=dayIn(+only[1],only[2],head,now,date);ask=only[2]&&head?'':'check';l.date=true;return}
+      if(only){
+        // 여러 달을 이어 읽으면 화면 위의 달과 멀어진다. 그때는 바로 앞 날짜의 달에서 찾는다
+        let t=dayIn(+only[1],only[2],head,now,date);
+        if(date&&(!t||t>date)){const u=dayIn(+only[1],only[2],{y:+date.slice(0,4),m:+date.slice(5,7)},now,date);if(u&&u<=date)t=u}
+        date=t;ask=only[2]&&head?'':'check';l.date=true;return}
       if(d&&!hits.length){ask='';if(wd&&WD[new Date(d+'T00:00').getDay()]!==wd){date=null;l.date=true;return}date=d;l.date=true;if(found.length&&found[found.length-1].solo&&!found[found.length-1].date)found[found.length-1].date=d;return}
       let from=0;hits.forEach(hit=>{
       const sign=hit[1]||hit[3]||'',num=hit[2]||hit[4]||hit[5],end=hit.index+hit[0].length;
@@ -145,7 +150,7 @@ const HanpunShot=(()=>{
     });
     // 화면 위 달력 칸의 하루 합계는 기록이 아니다: 요일 줄 아래, 이름 없는 작은 금액
     const mx=w=>(w.x0+w.x1)/2,mid=a=>a.sort((p,q)=>p-q)[a.length>>1],right=f=>Math.max(...f.words.map(w=>w.x1));
-    const g0=ls.findIndex(l=>l.grid),dated0=ls.findIndex(l=>l.date);let g1=-1;
+    const g0=carry?-1:ls.findIndex(l=>l.grid),dated0=ls.findIndex(l=>l.date);let g1=-1;
     if(g0>=0&&(dated0<0||g0<dated0)){
       ls.forEach((l,i)=>{if(l.grid&&(dated0<0||i<dated0))g1=i});
       const above=found.filter(f=>f.li<=g1);found.splice(0,above.length);
@@ -187,13 +192,86 @@ const HanpunShot=(()=>{
     // 이름은 있는데 금액을 못 읽은 줄이 있으면 조용히 넘기지 않고 알린다
     let miss=found.some(f=>!f.amt&&keep.length&&f.line.y0>keep[0].line.y0),orphan=[];
     if(keep.length>1){
-      const xs=keep.map(f=>f.left.length?(w=>w[Math.max(0,w.findLastIndex((x,i)=>i&&x.gap>.6))].x0)(f.left):0).filter(Boolean),nx=xs.length?mid(xs):0,h=mid(keep.map(f=>f.h)),far=isFinite(pitch)?pitch*.62:h*2,start=cal?ls[g1].y1+h*2:dated0>=0?ls[dated0].y1:keep[0].line.y0;
+      const xs=keep.map(f=>f.left.length?(w=>w[Math.max(0,w.findLastIndex((x,i)=>i&&x.gap>.6))].x0)(f.left):0).filter(Boolean),nx=xs.length?mid(xs):0,h=mid(keep.map(f=>f.h)),far=isFinite(pitch)?pitch*.62:h*2,start=carry?0:cal?ls[g1].y1+h*2:dated0>=0?ls[dated0].y1:keep[0].line.y0;
       const got=[...new Set(found.map(f=>f.li))].map(i=>ls[i]),mids=l=>(l.y0+l.y1)/2;
       orphan=ls.filter(l=>!l.date&&!l.money&&l.y0>start&&(l.s.match(/[가-힣]/g)||[]).length>1&&l.w.some(w=>Math.abs(w.x0-nx)<h*.5)&&!got.some(g=>Math.abs(mids(g)-mids(l))<far)&&(/[원윈웬왼]$/.test(l.s)&&l.w[l.w.length-1].x1>edge-h*2||isFinite(pitch)&&keep.some(f=>{const n=Math.abs(cy(f)-mids(l))/pitch;return Math.abs(n-Math.round(n))<.12})));
     }
     const starts=keep.filter(f=>f.left.length&&!BAL.test(f.line.s)).map(f=>f.left[Math.max(0,f.left.findLastIndex((x,i)=>i&&x.gap>.6))].x0);
     const area={edge,h:mid(keep.map(f=>f.h))||0,nx:starts.length>1?mid(starts):null};
-    return{keep,skip,miss:miss||!!orphan.length,orphan,area};
+    const z=found[found.length-1];
+    return{keep,skip,miss:miss||!!orphan.length,orphan,area,end:{head,date:date||(ls.some(l=>l.date)?null:z?.date||null),ask:date?ask:z?.ask||''}};
+  }
+
+  // ---- 펼친 달력 한 장: 날짜마다 적힌 하루 합계를 읽는다 ----
+  function calendar(ls,now){
+    const mx=w=>(w.x0+w.x1)/2,my=l=>(l.y0+l.y1)/2,mid=a=>[...a].sort((p,q)=>p-q)[a.length>>1],wds=l=>l.w.filter(w=>w.t.length===1&&WD.includes(w.t));
+    const wi=ls.findIndex(l=>new Set(wds(l).map(w=>w.t)).size>=4);if(wi<0)return null;
+    // 요일 글자의 자리로 일곱 칸의 가운데를 구한다
+    const p=wds(ls[wi]).map(w=>[WD.indexOf(w.t),mx(w)]),sl=[];p.forEach((a,i)=>p.slice(i+1).forEach(b=>{if(a[0]!==b[0])sl.push((b[1]-a[1])/(b[0]-a[0]))}));
+    const b=mid(sl),a=mid(p.map(q=>q[1]-b*q[0])),col=w=>{const c=Math.round((mx(w)-a)/b);return b>0&&c>=0&&c<7&&Math.abs(mx(w)-a-b*c)<b*.45?c:-1};
+    // "100만"처럼 만 원 아래를 줄여 적은 금액. 정확한 금액은 총액에서 거꾸로 구한다
+    const brief=s=>{const m=s.match(/^\D{0,2}(\d[\d.,]{0,6})만/);return m?digits(m[1])*1e4:0};
+    let mo=0,yr=0,total=null,plain=null,signs=0;
+    for(const l of ls.slice(0,wi)){const m=l.w.map(w=>w.t).join('').match(/(?:(20\d\d)\D?)?(\d{1,2})월(?!\d{1,2}일)/);if(!mo&&m&&+m[2]>0&&+m[2]<13){mo=+m[2];yr=+m[1]||0}const t=l.w.find(w=>/^[-−–—]\d[\d.,/]{2,}[원윈웬왼]?$/.test(w.t));if(t&&total===null)total=digits(t.t);
+      for(const w of l.w){const u=w.t.match(/^[^\d\-−–—+]?(\d{1,3}(?:[.,]+\d{3})+)[원윈웬왼]?\D{0,2}$/);if(u&&(!plain||w.y1-w.y0>plain.h))plain={h:w.y1-w.y0,v:digits(u[1])}}}
+    const signed=total!==null;if(!signed&&plain)total=plain.v; // 빼기 표시가 없으면 가장 크게 적힌 금액이 총액이다
+    const rows=[];let stop=Math.max(...ls.map(l=>l.y1));const text=w=>w.t.replace(/[원윈웬왼]/g,'');
+    for(const l of ls.slice(wi+1)){
+      if(l.w.some(w=>(text(w).replace(/\d[\d.,]*만/g,'').match(/[가-힣]/g)||[]).length>1)){stop=l.y0;break} // 달력이 끝나고 목록이 시작된다
+      const d=l.w.map(w=>[col(w),w.t.replace(/[^\d]/g,''),w]).filter(([c,t,w])=>c>=0&&/^\d{1,2}$/.test(t)&&+t>0&&+t<32&&!/[-−–—+원윈웬왼만]/.test(w.t)),m=l.w.filter(w=>/\d/.test(w.t)&&(/^[-−–—+]|\d만/.test(w.t)||digits(w.t)>99));
+      if(d.length&&!m.length)rows.push({y:my(l),days:d.map(([c,t])=>[c,+t]),amts:[]});else if(rows.length&&m.length)rows[rows.length-1].amts.push(l);
+    }
+    if(rows.length<3)return null;
+    const P=mid(rows.slice(1).map((r,i)=>r.y-rows[i].y).sort((p,q)=>p-q).slice(0,Math.max(1,rows.length-1))),at=r=>Math.round((r.y-rows[0].y)/P),ny=now.getFullYear(),nm=now.getMonth()+1;
+    // 읽은 날짜 숫자가 요일 자리와 가장 잘 맞는 달을 고른다
+    const day=(y,m,k,c)=>new Date(y,m-1,1-new Date(y,m-1,1).getDay()+k*7+c);let best=null,seen=rows.reduce((n,r)=>n+r.days.length,0);
+    const tries=mo?[[yr||(mo>nm?ny-1:ny),mo],...(yr?[]:[[(mo>nm?ny-1:ny)-1,mo]])]:[[ny,nm],nm>1?[ny,nm-1]:[ny-1,12]];
+    for(const[y,m]of tries)for(let k=0;k<3;k++){const n=rows.reduce((s,r)=>s+r.days.filter(([c,d])=>day(y,m,k+at(r),c).getDate()===d).length,0);if(!best||n>best.n)best={y,m,k,n}}
+    if(best.n<3||best.n<seen*.6)return null;
+    // 날짜 숫자를 못 읽은 줄은 간격으로 자리를 채워 두고, 검산할 때 칸을 직접 읽는다
+    const need=Math.ceil((new Date(best.y,best.m-1,1).getDay()+new Date(best.y,best.m,0).getDate())/7),first=rows[0];
+    const y0=first.y,line=r=>Math.round((r.y-y0)/P);
+    for(let i=-best.k;best.k+i<need&&y0+P*(i+.6)<stop;i++)if(y0+P*i>ls[wi].y1&&!rows.some(r=>line(r)===i))rows.push({y:y0+P*i,days:[],amts:[]});
+    rows.sort((p,q)=>p.y-q.y);best.k+=line(rows[0]);
+    for(const r of rows)for(const l of[...r.amts]){const t=rows.filter(q=>q.y<my(l)).pop();if(t&&t!==r){r.amts.splice(r.amts.indexOf(l),1);t.amts.push(l)}}
+    const{y,m,k}=best,iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),cells=[],last=iso(now);let lost=false;
+    rows.forEach(r=>{for(let c=0;c<7;c++){const d=day(y,m,k+at(r),c);if(d.getMonth()===m-1&&iso(d)<=last)cells.push({date:iso(d),out:0,x:a+b*c,y:r.y})}
+      for(const l of r.amts){if(my(l)-r.y>P*.95){lost=true;continue}const by={};l.w.forEach(w=>{const c=col(w),t=text(w);if(c>=0&&/[\d+\-−–—만]/.test(t))by[c]=(by[c]||'')+t});
+        for(const c in by){const q=cells.find(q=>q.y===r.y&&Math.abs(q.x-a-b*c)<1),s=brief(by[c]),v=s||digits(by[c]);if(/^[-−–—+]/.test(by[c]))signs++;if(q&&v&&!/^\+/.test(by[c])){if(q.out)q.odd=true;q.out=v;if(s)q.about=s}}}});
+    const end=iso(new Date(y,m,0));
+    return{y,m,total,src:signed||signs>1?'토스':'은행',brief,P,b,cells,lost,end:end<last?end:last,rest:cells.length&&cells[cells.length-1].date<(end<last?end:last)?cells[cells.length-1].date:''};
+  }
+  // 날짜별 합이 맨 위 총액과 1원까지 같으면 모두 맞게 읽은 것이다. 다르면 칸마다 크게 잘라 한 번 더 읽고, 총액과 맞는 조합을 찾는다
+  async function proof(w,gray,cal){
+    const sum=()=>cal.cells.reduce((s,c)=>s+c.out,0),short=()=>cal.cells.filter(c=>c.about);if(cal.total!==null&&sum()===cal.total&&!cal.cells.some(c=>c.odd||c.about)){cal.ok=cal.fit=true;return cal}
+    // 한 칸만 잘라 읽는다. 너무 키우면 오히려 7을 1로 읽으니 조금만 키우고, 흐린 회색 글자는 진하게 한다. s는 "100만"처럼 줄여 적은 금액
+    const peek=async(W,q)=>{
+      const x0=Math.max(0,Math.round(q.x-cal.b*.5)),y0=Math.round(q.y+cal.P*.27),wd=Math.min(gray.width-x0,Math.round(cal.b)),h=Math.min(gray.height-y0,Math.round(cal.P*.45)),k=1960/gray.width;if(wd<20||h<10)return null;
+      const c=document.createElement('canvas');c.width=(wd+20)*k;c.height=(h+20)*k;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(gray,x0,y0,wd,h,10*k,10*k,wd*k,h*k);
+      const m=x.getImageData(0,0,c.width,c.height),d=m.data;let lo=255,ink=0,v=0,s=0;for(let i=0;i<d.length;i+=4){if(d[i]<lo)lo=d[i];if(d[i]<190)ink++}if(ink<20)return{v,s};
+      for(let i=0;i<d.length;i+=4)d[i]=d[i+1]=d[i+2]=(d[i]-lo-10)*255/(235-lo);x.putImageData(m,0,0);
+      for(const l of(await W.recognize(c,{},{text:true})).data.text.split('\n')){const u=l.replace(/\s/g,''),t=u.match(/^[^\d+]*?[-−–—]?(\d[\d.,/]*)/);if(t&&!/^\D*\+/.test(u)){s=cal.brief(u);v=s||digits(t[1])}}
+      return{v,s};
+    };
+    // 다르게 읽힌 날은 총액에 들어맞는 쪽을 고른다. 들어맞는 것이 여럿이면 여러 번 똑같이 읽힌 값을 고른다
+    const times=(q,v)=>q.seen.filter(x=>x===v).length,solve=()=>{
+      const odd=cal.cells.filter(q=>q.seen.some(v=>v!==q.seen[0])),n=short().length,rest=cal.cells.reduce((s,q)=>s+(odd.includes(q)?0:q.seen[0]),0),hit=s=>{const r=cal.total-s;return cal.total!==null&&(n?r>=-5000*n&&r<1e4*n:!r)};
+      const opts=odd.map(q=>[...new Set(q.seen)].map(v=>[v,times(q,v)]));let best=null,top=-1,tie=false;if(opts.reduce((a,o)=>a*o.length,1)>5e4)return false;
+      (function go(i,s,c,pick){if(i===odd.length){if(!hit(s))return;if(c>top){top=c;best=pick;tie=false}else if(c===top)tie=true;return}for(const[v,k]of opts[i])go(i+1,s+v,c+k,[...pick,v])})(0,rest,0,[]);
+      if(!best||tie)return false;cal.cells.forEach(q=>q.out=q.seen[0]);odd.forEach((q,i)=>q.out=best[i]);return true;
+    };
+    await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});
+    for(const q of cal.cells){const r=await peek(w,q);q.seen=[q.out];if(!r)continue;if(r.s&&!q.about){q.about=r.v;q.seen=[r.v]}else q.seen.push(r.v)} // 줄여 적은 것을 숫자로만 잘못 읽었으면 줄여 적은 쪽이 맞다
+    // 줄여 적은 날이 있으면 총액에 몇천 원의 틈이 생겨 작은 실수가 숨는다. 그때는 모든 날을 영어 자료로도 읽어, 세 번 중 두 번 넘게 같아야 맞은 것으로 본다
+    const n=short().length;let good=!n&&solve();
+    if(!good){
+      const E=await loadEng().catch(e=>{console.error(e);return null});
+      if(E){await E.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789,',preserve_interword_spaces:'0'});for(const q of cal.cells)if(!q.about&&(q.seen.some(v=>v)||n)){const r=await peek(E,q);if(r&&(r.v||q.seen.some(v=>v)))q.seen.push(r.v)}}
+      good=solve();
+    }
+    cal.fit=good;for(const q of cal.cells){if(!good)q.out=[...q.seen].sort((a,b)=>times(q,b)-times(q,a)||!!b-!!a)[0];if((!good||n)&&q.seen.length>1&&times(q,q.out)<2)q.unsure=true}
+    cal.ok=good&&!cal.cells.some(q=>q.unsure);
+    return cal;
   }
 
   // ---- 금액만 크게 잘라 숫자 전용으로 한 번 더 읽는다. 두 번 읽은 값이 다르면 확인하라고 알린다 ----
@@ -310,15 +388,24 @@ const HanpunShot=(()=>{
     for(const f of keep)if(!(f.eng>1)&&!/[가-힣]/.test(f.name)&&f.name.length<5)f.name='';
   }
 
-  async function read(blob){
-    const w=await load(),{gray,color}=await prepare(blob);
+  async function scan(im,top=0,H=im.height,carry=null,alone=false){
+    const w=await load(),{gray,color}=prepare(im,top,H);
     await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'',preserve_interword_spaces:'0'});
     const r=await w.recognize(gray,{},{blocks:true,text:true});
     await w.setParameters({tessedit_pageseg_mode:'11'});
     const small=document.createElement('canvas'),q=Math.min(1,1000/gray.width);small.width=Math.round(gray.width*q);small.height=Math.round(gray.height*q);
     {const x=small.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(gray,0,0,small.width,small.height)}
-    const r2=await w.recognize(small,{},{blocks:true}),up=t=>({...t,x0:t.x0/q,x1:t.x1/q,y0:t.y0/q,y1:t.y1/q,sym:t.sym.map(s=>({text:s.text,bbox:{...s.bbox,x0:s.bbox.x0/q}}))}),ls=glue(lines(fill(wordsOf(r.data.blocks),wordsOf(r2.data.blocks).map(up))),gray),now=new Date();let{keep,skip,miss,orphan,area}=parse(ls,now,gray);
-    if(orphan.length&&await rescue(w,gray,orphan,area))({keep,skip,miss}=parse(ls,now,gray));
+    const r2=await w.recognize(small,{},{blocks:true}),up=t=>({...t,x0:t.x0/q,x1:t.x1/q,y0:t.y0/q,y1:t.y1/q,sym:t.sym.map(s=>({text:s.text,bbox:{...s.bbox,x0:s.bbox.x0/q}}))}),ls=glue(lines(fill(wordsOf(r.data.blocks),wordsOf(r2.data.blocks).map(up))),gray),now=new Date(),cal=carry?null:calendar(ls,now);
+    const page=()=>{const all=document.createElement('canvas'),z=Math.min(1,720/color.width);all.width=color.width*z;all.height=color.height*z;all.getContext('2d').drawImage(color,0,0,all.width,all.height);return all.toDataURL('image/jpeg',.8)};
+    if(cal){
+      await proof(w,gray,cal);
+      // 총액이 이미 맞으면 숫자가 안 보인 끝의 며칠은 쓴 돈이 없는 날이다
+      if(cal.ok&&cal.rest){for(let d=+cal.rest.slice(8)+1;d<=+cal.end.slice(8);d++)cal.cells.push({date:cal.rest.slice(0,8)+p2(d),out:0,x:0,y:-1});cal.rest=''}
+      for(const q of cal.cells){if(q.y<0)continue;const y=Math.max(0,q.y-cal.P*.3),c=document.createElement('canvas'),k=Math.min(1,640/color.width);c.width=color.width*k;c.height=cal.P*k;c.getContext('2d').drawImage(color,0,y,color.width,cal.P,0,0,c.width,c.height);q.crop=cal.cells.find(p=>p.y===q.y&&p.crop)?.crop||c.toDataURL('image/jpeg',.8)}
+      if(alone)return{cal,ls,full:page(),items:[],skip:[],miss:false,end:null};
+    }
+    let{keep,skip,miss,orphan,area,end}=parse(ls,now,gray,carry);
+    if(orphan.length&&await rescue(w,gray,orphan,area))({keep,skip,miss,end}=parse(ls,now,gray,carry));
     await w.setParameters({tessedit_pageseg_mode:'7'});
     for(const f of keep)await rename(w,gray,f);
     await latin(gray,keep,area);
@@ -331,79 +418,250 @@ const HanpunShot=(()=>{
       const y=Math.max(0,f.line.y0-f.h*.45),h=Math.min(color.height-y,f.line.y1-f.line.y0+f.h*.9),c=document.createElement('canvas'),k=Math.min(1,640/color.width);
       c.width=color.width*k;c.height=h*k;c.getContext('2d').drawImage(color,0,y,color.width,h,0,0,c.width,c.height);f.crop=c.toDataURL('image/jpeg',.8);
     }
-    const all=document.createElement('canvas'),z=Math.min(1,720/color.width);all.width=color.width*z;all.height=color.height*z;all.getContext('2d').drawImage(color,0,0,all.width,all.height);
-    return{full:all.toDataURL('image/jpeg',.8),items:keep.map(f=>({amt:f.amt,income:f.sign==='+',name:f.name,date:f.date,ask:f.ask,sure:f.sure,crop:f.crop,named:f.eng?f.eng>=80:/[가-힣]/.test(f.name)})),ls,skip,miss,text:r.data.text};
+    return{cal,full:page(),items:keep.map(f=>({amt:f.amt,income:f.sign==='+',name:f.name,date:f.date,ask:f.ask,sure:f.sure,crop:f.crop,named:f.eng?f.eng>=80:/[가-힣]/.test(f.name)})),ls,skip,miss,end,text:r.data.text};
+  }
+  const read=async blob=>scan(await createImageBitmap(blob));
+
+  // ---- 사진 여러 장 잇기: 화면 그림이 똑같이 겹치는 자리를 찾아, 겹친 곳은 한 번만 읽는다 ----
+  // 이름과 금액으로 견주면 같은 날 두 번 쓴 똑같은 기록이 하나로 줄어들 수 있다
+  const BL=48;
+  // 가로 한 줄을 48칸의 밝기로 줄인다. ink는 바탕색이 아닌 줄
+  function sign(im){
+    const W=im.width,H=im.height,S=1024,bw=Math.max(1,Math.floor(W*.97/BL)),f=new Float32Array(H*BL),g=new Float32Array(H*BL),ink=new Uint8Array(H),txt=new Uint8Array(H),hist=new Uint32Array(257),c=document.createElement('canvas');c.width=W;
+    for(let t=0;t<H;t+=S){
+      const h=Math.min(S,H-t);c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,t,W,h,0,0,W,h);const a=x.getImageData(0,0,W,h).data;
+      for(let y=0;y<h;y++)for(let b=0;b<BL;b++){let s=0,p=(y*W+b*bw)*4;for(let i=0;i<bw;i++,p+=4)s+=a[p]*77+a[p+1]*150+a[p+2]*29;s/=bw*256;f[(t+y)*BL+b]=s;hist[Math.round(s)]++}
+    }
+    let bg=0;for(let i=1;i<257;i++)if(hist[i]>hist[bg])bg=i;
+    for(let y=0;y<H;y++){const u=Math.max(0,y-1)*BL,v=Math.min(H-1,y+1)*BL;for(let b=0;b<BL;b++){const p=y*BL+b;g[p]=(f[u+b]+2*f[p]+f[v+b])/4;if(Math.abs(f[p]-bg)>7){ink[y]=1;if(b>9)txt[y]=1}}} // txt: 왼쪽 아이콘을 뺀 글자 줄
+    // 밝기가 많이 바뀌는 칸부터 견주면 다른 줄을 빨리 걸러낸다
+    const va=Array(BL).fill(0);for(let y=0;y<H;y+=3)for(let b=0;b<BL;b++)va[b]+=Math.abs(f[y*BL+b]-bg);
+    return{g,ink,txt,ord:Uint8Array.from([...va.keys()].sort((p,q)=>va[q]-va[p]))};
+  }
+  const mix=(g,k,step)=>{const o=new Float32Array(g.length),n=g.length;for(let i=0;i<n;i++)o[i]=step?(g[i]+g[i+BL<n?i+BL:i])/2:(g[i-BL<0?i:i-BL]+k*g[i]+g[i+BL<n?i+BL:i])/(k+2);return o};
+  const eqRow=(a,b,y,z)=>{const p=y*BL,q=z*BL,o=a.ord,g=a.g,h=b.g;for(let i=0;i<BL;i++){const c=o[i],d=g[p+c]-h[q+c];if(d>12||d<-12)return false}return true};
+  const twin=(a,b)=>{if(a.w!==b.w||a.h!==b.h)return false;let n=0,m=0;for(let y=0;y<a.h;y++)if(a.ink[y]||b.ink[y]){n++;if(eqRow(a,b,y,y))m++}return m>n*.92}; // 같은 사진을 두 번 고른 것
+  // b가 a의 아래로 이어지는 자리. a의 y줄이 b의 y-d줄과 같다
+  function match(a,b){
+    if(a.w!==b.w||a.w<200)return null;
+    const v=fit(a,b);if(v&&!v.thin)return v;
+    // 크기를 줄여 보낸 사진은 겹치는 자리가 반 줄 어긋난다. b를 반 줄 밀어서 한 번 더 맞춰 본다
+    for(const p of[a,b])if(!p.soft){p.soft={...p,g:mix(p.g,1)};p.half={...p,g:mix(p.soft.g,0,true)}}
+    let w=v;for(const u of[fit(a.soft,b.soft),fit(a.soft,b.half)])if(u&&(!w||u.score>w.score*(w===v?1.3:1)))w=u;return w;
+  }
+  function fit(a,b){
+    const H=a.h,min=Math.max(30,a.w*.06);const fits=[];let bar=0,best=null;
+    if(a.h===b.h)for(let y=H-1,s=0,m=0;y>H*.8;y--){if(!a.ink[y]&&!b.ink[y])continue;s+=eqRow(a,b,y,y)?1:-2;if(s>m){m=s;bar=H-y}} // 화면 아래에 늘 떠 있는 막대
+    // 화면 위에 늘 떠 있는 부분(제목, 달력)의 끝: 두 사진에서 같은 자리가 똑같은 마지막 곳
+    let hb=0;for(let y=0,s=0,lim=Math.min(H,b.h)*.6;y<lim;y++){if(!a.ink[y]&&!b.ink[y])continue;if(eqRow(a,b,y,y)){if(++s>=a.w*.007)hb=y+1}else s=0}
+    const need=min*.12;
+    for(let d=1;d<H-min;d++){
+      const end=Math.min(H,d+b.h);let q=0;for(let y=d;y<end&&q<need;y+=5)if(a.ink[y]&&b.ink[y-d]&&eqRow(a,b,y,y-d))q++;if(q<need)continue; // 다섯 줄에 하나씩만 먼저 본다
+      let s=0,from=-1,m=0,m0=0,m1=0,t=0;
+      for(let y=d;y<end;y++){const i=a.ink[y],j=b.ink[y-d];if(!i&&!j)continue;if(i&&j&&eqRow(a,b,y,y-d)){if(from<0)from=y;if(++s>m){m=s;m0=from;m1=y}}else if((s-=2)<=0){s=0;from=-1}}
+      if(m<min)continue;
+      for(let y=m1+1;y<end-bar;y++)if((a.ink[y]||b.ink[y-d])&&!eqRow(a,b,y,y-d))t++; // 겹쳤다면 a의 맨 아래까지 같아야 한다
+      for(let y=d+hb;y<m0;y++)if((a.ink[y]||b.ink[y-d])&&!eqRow(a,b,y,y-d))t++; // b의 목록 맨 위부터도 같아야 한다
+      const score=m-t/2;if(score<min*.6)continue;
+      if(t<a.w*.05+m*.15)fits.push(d);if(!best||score>best.score)best={d,s:m0,e:m1,score,ink:m};
+    }
+    // 한 줄만 겹쳤거나, 똑같은 기록이 이어져 맞는 자리가 여러 곳이면 건수를 장담할 수 없다
+    if(best)best.thin=best.ink<a.w*.16||fits.some(d=>Math.abs(d-best.d)>3);
+    return best;
+  }
+  // 글자가 없는 빈 줄에서만 자른다: 넓은 빈틈일수록, 가운데일수록 좋다
+  function gap(blank,from,to,cap){
+    let best=null;for(let y=Math.max(0,Math.round(from)),run=0;y<=to+1;y++){if(y<=to&&blank(y))run++;else{if(run){const mid=y-run/2,v=Math.min(run,cap)/cap-Math.abs(mid-(from+to)/2)/(to-from+1)*.5;if(!best||v>best.v)best={v,y:Math.round(mid)}}run=0}}
+    return best?.y??null;
+  }
+  function arrange(P){
+    const key=p=>(p.f.name?.match(/\d{6,}/g)||[]).join(''),named=P.every(p=>key(p)&&key(p).length===key(P[0]).length);
+    P.sort((a,b)=>named?key(a).localeCompare(key(b)):(a.f.lastModified||0)-(b.f.lastModified||0));
+    P=P.filter((p,i)=>!P.slice(0,i).some(q=>twin(q,p)));
+    const n=P.length,next=Array(n).fill(-1),prev=Array(n).fill(-1),how=[],memo=new Map(),m=(i,j)=>{const k=i*n+j;if(!memo.has(k))memo.set(k,match(P[i],P[j]));return memo.get(k)};
+    const tail=i=>{while(next[i]>=0)i=next[i];return i},link=(i,j,v)=>{if(next[i]>=0||prev[j]>=0||tail(j)===i)return;next[i]=j;prev[j]=i;how[i]=v};
+    // 먼저 찍은 차례대로 맞춰 보고, 남은 것끼리만 모두 맞춰 본다
+    for(let i=0;i+1<n;i++){const a=m(i,i+1),b=m(i+1,i),up=(b?.score||0)>(a?.score||0),v=up?b:a;if(v&&!v.thin)link(up?i+1:i,up?i:i+1,v)}
+    if(n<11&&prev.filter(x=>x<0).length>1){next.fill(-1);prev.fill(-1)} // 차례가 섞였으면 처음부터 모두 맞춰 본다
+    const rest=[];for(let i=0;i<n;i++)if(next[i]<0)for(let j=0;j<n;j++)if(i!==j&&prev[j]<0&&tail(j)!==i){const v=m(i,j);if(v)rest.push([i,j,v])}
+    rest.sort((a,b)=>a[2].thin-b[2].thin||b[2].score-a[2].score).forEach(r=>link(...r));
+    const segs=[];let chain=0,thin=0,seam=false;
+    for(let i=0;i<n;i++)if(prev[i]<0){
+      let first=true,top=0;
+      for(let j=i;j>=0;j=next[j]){
+        const a=P[j],v=next[j]>=0?how[j]:null,b=v&&P[next[j]];let end=a.h;
+        if(v){
+          const no=y=>!a.ink[y]&&!b.ink[y-v.d];let s=v.s,e=v.e;while(s-1>=v.d&&no(s-1))s--;while(e+1<Math.min(a.h,v.d+b.h)&&no(e+1))e++;
+          end=gap(no,Math.max(s,top+1),e,a.w*.06)??gap(y=>!a.txt[y]&&!b.txt[y-v.d],Math.max(s,top+1),e,a.w*.06)??Math.max(s,top); // 기록 하나만 걸쳐 있으면 이름 줄과 아랫줄 사이에서 자른다
+        }
+        // 길게 찍은 사진은 줄이지 않고 원래 크기 그대로 나눠 읽는다
+        while(end-top>a.w*2.8){const lo=top+a.w*1.6,hi=top+a.w*2.3,y=gap(y=>!a.ink[y],lo,hi,a.w*.1)??Math.round(hi);segs.push({p:a,y0:top,y1:y,chain,first,seam});first=seam=false;top=y}
+        if(a.ink.subarray(top,end).some(Boolean)){segs.push({p:a,y0:top,y1:end,chain,first,seam});first=seam=false}
+        if(v?.thin){thin++;seam=true}
+        top=v?end-v.d:0;
+      }
+      chain++;seam=false;
+    }
+    return{segs,chains:chain,thin,photos:n};
+  }
+  // 여러 장을 차례로 읽어 한 줄로 모은다
+  async function pile(files,alive=()=>true,tell=()=>{}){
+    const P=[];let bad=0,done=0,carry=null,im=null,at=null;
+    for(const f of files){if(!alive())return null;try{const b=await createImageBitmap(f);P.push({f,w:b.width,h:b.height,...(files.length>1||b.height>b.width*2.8?sign(b):{ink:new Uint8Array(b.height).fill(1)})});b.close()}catch(e){console.error(e);bad++}}
+    if(!P.length)throw new Error('image');
+    const{segs,chains,thin,photos}=P.length>1||P[0].g?arrange(P):{segs:[{p:P[0],y0:0,y1:P[0].h,chain:0,first:true}],chains:1,thin:0,photos:1};
+    for(const p of P)p.g=p.soft=p.half=null;
+    const out={items:[],full:[],skip:[],miss:false,chains,thin,photos,bad,segs:segs.length,cals:[]};
+    onProgress=m=>{if(m.status==='recognizing text')tell(Math.min(.99,(done+(m.progress||0)*.7)/segs.length))};
+    for(const s of segs){
+      if(!alive())return null;
+      if(at!==s.p){im?.close();im=await createImageBitmap(s.p.f);at=s.p}
+      const r=await scan(im,s.y0,s.y1-s.y0,s.first?null:carry||{},segs.length===1);carry=r.end;if(r.cal)out.cals.push(r.cal);done++;tell(done/segs.length);
+      if(s.seam){const p=out.items[out.items.length-1],q=r.items[0];if(p)p.seam=true;if(q)q.seam=true}
+      out.items.push(...r.items.map(x=>({...x,chain:s.chain})));out.full.push(r.full);out.skip.push(...r.skip);out.miss||=r.miss;
+    }
+    im?.close();if(out.cals.length<segs.length)out.cals=[]; // 목록 사진이 섞여 있으면 목록으로 읽는다
+    // 이어지지 않은 묶음은 최근 날짜부터 놓는다
+    const g=[...Array(chains).keys()].map(c=>out.items.filter(x=>x.chain===c)).filter(l=>l.length),top=l=>l.find(x=>x.date)?.date||'';
+    if(g.length>1&&g.every(top)){g.sort((p,q)=>top(q).localeCompare(top(p)));out.items=g.flatMap((l,c)=>l.map(x=>({...x,chain:c})))}
+    return out;
   }
 
   // ---- 화면 ----
   const same=(a,b)=>a.date===b.date&&a.amt===b.amt&&!!a.income===!!b.income&&a.name.replace(/\s/g,'')===b.name.replace(/\s/g,'');
+  const md=d=>d?`${+d.slice(5,7)}월 ${+d.slice(8)}일`:'날짜 없음',money=r=>(r.income?'+':'−')+app.won(r.amt||0)+'원';
+  const LUMP={토스:'토스에서 쓴 돈',은행:'은행에서 쓴 돈'},lump=n=>Object.values(LUMP).includes(n),off=r=>r.dup||r.pair||r.twice,odd=r=>r.noDate||r.ask,check=r=>!r.sure||!r.named||odd(r)||r.seam||r.near&&r.on;
   function count(){
-    const n=rows.filter(r=>r.on).length;$('shGo').textContent=n?`${n}건 추가`:'추가';$('shGo').disabled=!n||busy;
+    const l=rows.filter(r=>r.on),n=l.length,s=l.reduce((t,r)=>t+(r.income?r.amt:-r.amt),0);$('shGo').textContent=n?`${n}건 추가`:'추가';$('shGo').disabled=!n||busy;
+    if(head)$('shP').textContent=head;else if(rows.length>5)$('shP').textContent=n?`새로 넣을 ${n}건, 합계 ${s<0?'−':'+'}${app.won(Math.abs(s))}원`:'새로 넣을 기록이 없어요.';
   }
-  function draw(skip,miss){
-    const L=$('shList');L.textContent='';
+  // 읽은 것을 이미 있는 기록과 하나씩 짝지어 새것만 고른다
+  function compare(items,entries,today,plan=()=>[]){
+    let last='';const out=items.map(x=>{const r={...x,noDate:!x.date,date:x.date||x.chain&&last||today};last=r.date;return r}),pool=entries.slice();
+    // 이어지지 않은 사진끼리 똑같은 기록이 있으면 겹쳐 찍힌 것으로 본다
+    const seen=new Set();out.forEach((x,i)=>{if(!x.chain||x.noDate)return;const j=out.findIndex((y,k)=>k<i&&y.chain<x.chain&&!seen.has(k)&&!y.noDate&&same(x,y));if(j>=0){seen.add(j);x.twice=true}});
+    out.forEach(x=>{if(x.twice){x.on=false;return}const i=pool.findIndex(e=>same(e,x));x.dup=i>=0;if(x.dup)pool.splice(i,1);x.on=!x.dup});
+    // 날짜와 금액이 같고 이름만 다르면 직접 적어 둔 같은 기록일 때가 많다. 날짜를 모르면 넣되 물어본다
+    out.forEach(x=>{if(!x.on)return;const i=pool.findIndex(e=>e.date===x.date&&e.amt===x.amt&&!!e.income===!!x.income);if(i>=0){x.near=pool[i].name||'이름 없음';x.on=!!odd(x);pool.splice(i,1)}});
+    // 달력으로 하루 합계를 넣어 둔 날은 그 안에 이미 들어 있다
+    out.forEach(x=>{if(x.on&&!x.income&&!odd(x)&&entries.some(e=>e.date===x.date&&lump(e.name))){x.on=false;x.lump=true}});
+    // 한 달 계획에 적은 월세나 월급은 용돈에서 이미 계산했으니, 기록으로 또 넣으면 두 번 계산된다
+    const used={};out.forEach(x=>{if(!x.on)return;const m=x.date.slice(0,7),l=used[m]??=plan(m).slice(),i=l.findIndex(p=>p.amt===x.amt&&!!p.income===!!x.income);if(i>=0){x.plan=l[i].name||'이름 없음';x.on=false;l.splice(i,1)}});
+    // 내 계좌끼리 옮긴 돈: 같은 날 같은 금액이 나가고 들어오면 남은 돈은 그대로다
+    out.forEach(x=>{if(!x.on||x.income||x.noDate)return;const y=out.find(y=>y.on&&y.income&&y.amt===x.amt&&y.date===x.date);if(y){x.on=y.on=false;x.pair=y.pair=true}});
+    return out;
+  }
+  function draw(note){
+    const L=$('shList'),many=rows.length>5;L.textContent='';
+    const box=(t,l,fold)=>{if(!l.length)return null;const g=document.createElement(fold?'details':'div'),h=document.createElement(fold?'summary':'h3');g.className='mg';h.textContent=`${t} ${l.length}건`;g.append(h);L.append(g);return g};
+    const kind=r=>off(r)?3:(r.near||r.plan||r.lump)&&!r.on?2:check(r)?0:1,by=[0,1,2,3].map(k=>rows.filter(r=>kind(r)===k));
+    const at=many?[box('확인해 주세요',by[0]),box('새 기록',by[1]),box('이미 적은 것 같은 기록',by[2]),box('넣지 않는 기록',by[3],true)]:[];
     rows.forEach((r,i)=>{
-      const d=document.createElement('div');d.className='shot'+(r.dup||r.pair||r.sure&&r.named&&!r.near&&!r.ask&&!r.noDate?'':' ask');
-      d.innerHTML=`<img alt="스크린샷에서 읽은 부분"><p class="flag"></p>
+      const k=kind(r),mini=many,d=document.createElement(mini?'details':'div');d.className=mini?'mm'+(k>1?' off':'')+(k?'':' look'):'shot'+(k===0||k===2?' ask':'');
+      d.innerHTML=`${mini?'<summary><span><b></b><small></small></span><b class="num"></b></summary>':''}<img alt="스크린샷에서 읽은 부분"><p class="flag"></p>
         <label class="chk"><input type="checkbox" id="shOn${i}"><span>이 기록 추가</span></label>
-        <div class="two"><div><label for="shA${i}">금액 (원)</label><input id="shA${i}" class="money" inputmode="numeric"></div>
+        <div class="two"><div><label for="shA${i}">금액 (원)</label><textarea rows="1" id="shA${i}" class="ln money" inputmode="numeric" enterkeyhint="next"></textarea></div>
         <div><label for="shK${i}">종류</label><select id="shK${i}"><option value="">쓴 돈</option><option value="1">들어온 돈</option></select></div></div>
-        <div class="two"><div><label for="shN${i}">내용</label><input id="shN${i}" maxlength="60"></div><div><label for="shD${i}">날짜</label><input id="shD${i}" type="date"></div></div>`;
-      L.append(d);
-      d.querySelector('img').src=r.crop;
-      const flag=d.querySelector('.flag'),ask=[r.sure?'':'금액',r.noDate||r.ask?'날짜':'',r.named?'':'쓴 곳'].filter(Boolean);
-      const f=r.dup?'이미 있는 기록이에요.':r.pair?'들어오고 나간 금액이 같아서 뺐어요.':[r.near?`같은 금액이 이미 있어요(${r.near}).`:'',ask.length?ask.join(', ')+(ask[ask.length-1]==='날짜'?'를':'을')+' 확인해 주세요.':''].filter(Boolean).join(' ');
+        <div class="two"><div><label for="shN${i}">내용</label><textarea rows="1" id="shN${i}" maxlength="60" class="ln" enterkeyhint="next"></textarea></div><div><label for="shD${i}">날짜</label><input id="shD${i}" type="date"></div></div>`;
+      (many?at[k]:L).append(d);
+      d.querySelector('img').src=r.crop;if(mini&&!k){const s=d.querySelector('summary');s.prepend(d.querySelector('img'));s.append(d.querySelector('.flag'))} // 확인할 것은 사진과 읽은 값을 바로 견줄 수 있게 붙여 놓는다
+      const flag=d.querySelector('.flag'),ask=[r.sure?'':'금액',odd(r)?'날짜':'',r.named?'':'쓴 곳'].filter(Boolean);
+      const f=r.twice?'다른 사진에도 있는 기록이라 한 번만 넣어요.':r.dup?'이미 있는 기록이에요.':r.pair?'들어오고 나간 금액이 같아서 뺐어요.':r.lump?'이 날은 달력의 하루 합계로 이미 넣었어요.':[r.plan?`한 달 계획에 적은 돈(${r.plan})과 금액이 같아서 뺐어요. 다른 기록이면 체크하세요.`:'',r.near?r.on?`같은 금액이 이미 있어요(${r.near}).`:`같은 날 같은 금액이 이미 있어서(${r.near}) 뺐어요. 다른 기록이면 체크하세요.`:'',ask.length?ask.join(', ')+(ask[ask.length-1]==='날짜'?'를':'을')+' 확인해 주세요.':'',r.seam?'사진이 조금만 겹쳐요. 똑같은 기록이 몇 번인지 토스와 비교해 주세요.':''].filter(Boolean).join(' ');
       flag.textContent=f;flag.hidden=!f;
       const on=$('shOn'+i),A=$('shA'+i),K=$('shK'+i),NM=$('shN'+i),D=$('shD'+i);
-      on.checked=r.on;A.value=app.won(r.amt);K.value=r.income?'1':'';NM.value=r.name;D.value=r.date;
-      on.onchange=()=>{r.on=on.checked;count()};
+      const head=()=>{if(mini){const[a,b,c]=d.querySelectorAll('summary b,summary small');a.textContent=r.name||'이름 없음';b.textContent=md(r.date)+(r.on?'':r.near||r.plan||r.lump?` · ${r.near||r.plan||'달력 합계'}`:' · 안 넣음');c.textContent=money(r)}count()};
+      on.checked=r.on;A.value=app.won(r.amt);K.value=r.income?'1':'';NM.value=r.name;D.value=r.date;r.show=()=>{D.value=r.date;head()};head();
+      on.onchange=()=>{r.on=on.checked;head()};
       // 금액 칸의 쉼표는 app.js가 넣는다. 여기서는 값만 받는다
-      A.addEventListener('input',()=>{r.amt=app.int(A.value)});K.onchange=()=>r.income=!!K.value;NM.oninput=()=>r.name=NM.value.trim();D.onchange=()=>{
+      A.addEventListener('input',()=>{r.amt=app.int(A.value);head()});K.onchange=()=>{r.income=!!K.value;head()};NM.oninput=()=>{r.name=NM.value.trim();head()};D.onchange=()=>{
         // 날짜 줄을 못 읽은 묶음은 하나만 고치면 이어진 기록도 같이 바꾼다
-        const old=r.date,odd=q=>q.noDate||q.ask;r.date=D.value;let n=0;
-        if(odd(r)&&D.value)for(let j=i+1;j<rows.length&&odd(rows[j])&&rows[j].date===old;j++){rows[j].date=D.value;$('shD'+j).value=D.value;n++}
+        const old=r.date;r.date=D.value;let n=0;head();
+        if(odd(r)&&D.value)for(let j=i+1;j<rows.length&&odd(rows[j])&&rows[j].date===old;j++){rows[j].date=D.value;rows[j].show();n++}
         if(n)app.toast(`이어진 ${n}건의 날짜도 같이 바꿨어요.`);
       };
     });
-    const note=[miss?'못 읽은 기록이 있을 수 있어요. 사진과 건수를 비교해 주세요.':'',skip.length?`기록이 아닌 것 같아 뺀 금액: ${skip.map(n=>app.won(n)+'원').join(', ')}`:''].filter(Boolean).join(' ');$('shSkip').hidden=!note;$('shSkip').textContent=note;
-    count();
+    $('shSkip').hidden=!note;$('shSkip').textContent=note;count();
   }
-  async function open(blob){
-    if(busy||!app.ready())return;
-    if(!blob||!/^image\//.test(blob.type))return app.toast('사진 파일을 골라 주세요.');
-    busy=true;rows=[];draw([]);$('shAll').hidden=true;$('shAll').open=false;$('shT').textContent='스크린샷을 읽는 중이에요';$('shP').textContent='처음에는 준비하느라 조금 더 걸려요.';$('shot').showModal();
-    onProgress=m=>{if(m.status==='recognizing text'&&m.progress)$('shP').textContent=`읽는 중 ${Math.round(m.progress*100)}%`};
+  // 달력 한 장과 비교: 날짜별로 토스와 한푼의 쓴 돈을 견주고, 모자란 만큼만 한 번에 채운다
+  // 줄여 적은 날들의 합은 총액에서 나머지 날을 빼면 1원까지 나온다. 이미 적어 둔 금액이 들어맞으면 그대로 두고, 남는 돈을 나머지 날에 나눈다
+  function settle(cal,mine){
+    const L=cal.cells.filter(q=>q.about);cal.loose=null;if(!L.length)return;L.forEach(q=>q.out=q.about);if(!cal.ok)return;
+    let r=cal.loose=cal.total-cal.cells.reduce((s,q)=>s+(q.about?0:q.out),0);
+    L.forEach(q=>{const m=mine(q.date);q.kept=L.length>1&&m>=q.about-5000&&m<q.about+1e4;if(q.kept)q.out=m;r-=q.out});
+    for(const q of[...L].sort((a,b)=>a.kept-b.kept||b.date.localeCompare(a.date))){const d=Math.max(q.about-5000-q.out,Math.min(q.about+9999-q.out,r));q.out+=d;r-=d}
+  }
+  function matchDays(cals,entries,plan=()=>[]){
+    const out=[],sum=d=>entries.reduce((s,e)=>s+(e.date===d&&!e.income?e.amt:0),0);for(const cal of cals){settle(cal,sum);const alone=cal.ok&&cal.cells.filter(q=>q.about).length<2,l=plan(`${cal.y}-${p2(cal.m)}`).filter(p=>!p.income);
+      for(const q of cal.cells){const mine=sum(q.date),d=q.out-mine,i=d>0?l.findIndex(p=>p.amt===d):-1,r={date:q.date,toss:q.out,mine,amt:Math.abs(d),d,cal,src:cal.src,name:LUMP[cal.src],income:false,about:alone?0:q.about||0,mix:d>0&&entries.some(e=>e.date===q.date&&lump(e.name)&&e.name!==LUMP[cal.src]),unsure:q.unsure,crop:q.crop,on:d>0};if(i>=0){r.plan=l[i].name||'이름 없음';r.on=false;l.splice(i,1)}if(r.mix)r.on=false;out.push(r)}}
+    return out.sort((a,b)=>b.date.localeCompare(a.date));
+  }
+  function drawDays(cals,all,planned,left){
+    const src=cals[0].src,L=$('shList'),won=n=>app.won(n)+'원',name=[...new Set(cals.map(c=>c.m+'월'))].join(', '),T=all.reduce((s,r)=>s+r.toss,0),M=all.reduce((s,r)=>s+r.mine,0),same=all.filter(r=>!r.d);
+    rows=all.filter(r=>r.d);head=`${src} ${won(T)} · 한푼 ${won(M)}`;L.textContent='';
+    $('shT').textContent=!rows.length?`${name}은 ${src}${src==='토스'?'와':'과'} 똑같아요`:T===M?`${name} 합계는 같은데 날짜가 달라요`:`${name}, ${won(Math.abs(T-M))} 차이나요`;
+    const near=r=>all.filter(x=>x.about&&x.cal===r.cal).sort((a,b)=>a.date.localeCompare(b.date));
+    const box=(t,l,fold)=>{if(!l.length)return;const g=document.createElement(fold?'details':'div'),h=document.createElement(fold?'summary':'h3');g.className='mg';h.textContent=`${t} ${l.length}일`;g.append(h);L.append(g);
+      l.forEach(r=>{
+        const i=rows.indexOf(r),d=document.createElement('details');d.className='mm'+(r.unsure||r.about&&r.d?' look':r.d>0&&!r.plan&&!r.mix?'':' off');
+        d.innerHTML=`<summary><span><b></b><small></small></span><b class="num"></b></summary><img alt="달력에서 읽은 부분"><p class="flag"></p>`+(r.d>0?`<label class="chk"><input type="checkbox" id="shOn${i}"><span>이 차액 추가</span></label>
+          <div class="two"><div><label for="shA${i}">금액 (원)</label><textarea rows="1" id="shA${i}" class="ln money" inputmode="numeric" enterkeyhint="next"></textarea></div><div><label for="shN${i}">내용</label><textarea rows="1" id="shN${i}" maxlength="60" class="ln" enterkeyhint="next"></textarea></div></div>`:'');
+        const[a,b,c]=d.querySelectorAll('summary b,summary small'),f=d.querySelector('.flag'),show=()=>{c.textContent=r.d?r.d>0?r.on?'−'+won(r.amt||0):'안 넣음':`${won(r.amt)} 더 적음`:won(r.toss);count()};
+        a.textContent=`${md(r.date)} ${WD[new Date(r.date+'T00:00').getDay()]}요일`;b.textContent=r.d?`${src}\u00a0${r.about?`약\u00a0${r.about/1e4}만원`:won(r.toss)} · 한푼\u00a0${won(r.mine)}`:'';b.hidden=!r.d;if(r.crop)d.querySelector('img').src=r.crop;else d.querySelector('img').remove();
+        f.textContent=[r.unsure?`${src} 금액을 확인해 주세요.`:'',r.about&&r.d?`${r.about/1e4}만으로 줄여 적혀 있어요. `+(r.cal.loose===null?'정확한 금액을 적어 주세요.':`${near(r).map(x=>+x.date.slice(8)+'일').join(', ')} 합계는 ${won(r.cal.loose)}이에요.`):'',r.mix?'다른 달력으로 이미 채운 날이에요. 빠진 돈이면 체크하세요.':'',r.plan?`한 달 계획에 적은 돈(${r.plan})과 금액이 같아서 뺐어요.`:'',r.d<0?`${src}보다 많아요. 다른 카드로 쓴 돈이 아니면 두 번 적은 건지 봐 주세요.`:''].filter(Boolean).join(' ');f.hidden=!f.textContent;
+        if(r.d&&(r.unsure||r.about)){const s=d.querySelector('summary'),m=d.querySelector('img');if(r.unsure&&m)s.prepend(m);s.append(f)} // 확인할 날은 접힌 채로도 까닭이 보이게 한다
+        if(r.d>0){const on=d.querySelector('[type=checkbox]'),A=d.querySelector('.money'),N=d.querySelector('[maxlength]');on.checked=r.on;A.value=app.won(r.amt);N.value=r.name;on.onchange=()=>{r.on=on.checked;show()};A.addEventListener('input',()=>{r.amt=app.int(A.value);show();
+            // 줄여 적은 날은 합계가 정해져 있으니, 하나를 고치면 아직 안 고친 날을 맞춘다
+            r.typed=true;const l=near(r),x=l.find(x=>x!==r&&x.fix&&!x.typed);if(r.about&&r.cal.loose!==null&&x)x.fix(Math.max(0,r.cal.loose-l.reduce((s,y)=>s+(y===x?0:y.d>0?y.mine+y.amt:y.toss),0)-x.mine))});N.oninput=()=>r.name=N.value.trim();r.fix=n=>{r.amt=n;A.value=app.won(n);show()}}
+        show();g.append(d);
+      })};
+    box(`${src}에 더 있는 날`,rows.filter(r=>r.d>0&&!r.plan&&!r.mix));box('한 달 계획에 있는 돈 같은 날',rows.filter(r=>r.plan));box('다른 달력으로 채운 날',rows.filter(r=>r.mix&&!r.plan));box('한푼에 더 적은 날',rows.filter(r=>r.d<0));box('똑같은 날',same,true);
+    const bad=cals.some(c=>!c.ok),rest=cals.find(c=>c.rest)?.rest;
+    const note=[rest?`${md(rest)} 뒤는 사진에 안 보여서 비교하지 못했어요.`:bad?cals.some(c=>c.total===null)?'맨 위 총액이 안 보여서 검산하지 못했어요. 금액을 사진과 비교해 주세요.':cals.every(c=>c.ok||c.fit)?'표시한 날의 금액을 사진과 비교해 주세요.':'날짜별 합이 맨 위 총액과 달라요. 금액을 사진과 비교해 주세요.':'',left?'같은 달 사진은 한 장만 비교했어요.':'',rows.some(r=>r.on)&&planned?'한 달 계획에 적은 돈이 나간 날은 그만큼 빼 주세요.':''].filter(Boolean).join(' ');
+    $('shSkip').hidden=!note;$('shSkip').textContent=note;count();
+  }
+  let job=0,running=Promise.resolve();
+  function open(files){
+    if(!app.ready())return;
+    const list=[...files].filter(f=>/^image\//.test(f.type));if(!list.length)return app.toast('사진 파일을 골라 주세요.');
+    if(list.length>30)return app.toast('한 번에 30장까지 고를 수 있어요.');
+    const me=++job,before=running;busy=true;rows=[];head='';draw('');$('shAll').hidden=true;$('shAll').open=false;$('shT').textContent=list.length>1?`사진 ${list.length}장을 읽는 중이에요`:'스크린샷을 읽는 중이에요';$('shP').textContent='처음에는 준비하느라 조금 더 걸려요.';if(!$('shot').open)$('shot').showModal();
+    const alive=()=>me===job&&$('shot').open;
+    return running=before.then(()=>work(list,alive)).catch(e=>console.error(e));
+  }
+  async function work(list,alive){
     try{
-      const r=await read(blob);busy=false;if(!$('shot').open)return;
-      rows=r.items.map(x=>({...x,noDate:!x.date,date:x.date||app.today()}));
-      const pool=app.entries().slice();
-      rows.forEach(x=>{const i=pool.findIndex(e=>same(e,x));x.dup=i>=0;if(x.dup)pool.splice(i,1);x.on=!x.dup});
-      // 이름만 다르고 날짜와 금액이 같은 기록이 있으면 같은 것인지 물어본다
-      rows.forEach(x=>{if(!x.on)return;const i=pool.findIndex(e=>e.date===x.date&&e.amt===x.amt&&!!e.income===!!x.income);if(i>=0){x.near=pool[i].name||'이름 없음';pool.splice(i,1)}});
-      // 내 계좌끼리 옮긴 돈: 같은 날 같은 금액이 나가고 들어오면 남은 돈은 그대로다
-      rows.forEach(x=>{if(!x.on||x.income||x.noDate)return;const y=rows.find(y=>y.on&&y.income&&y.amt===x.amt&&y.date===x.date);if(y){x.on=y.on=false;x.pair=y.pair=true}});
+      if(!alive())return;const r=await pile(list,alive,p=>{if(alive())$('shP').textContent=`읽는 중 ${Math.floor(p*100)}%`});if(!r||!alive())return;
+      busy=false;const pics=()=>{$('shFull').replaceChildren(...r.full.map(u=>{const m=new Image();m.alt='불러온 스크린샷';m.src=u;return m}));$('shAll').hidden=false};
+      if(r.cals.length){
+        // 같은 달 달력이 여러 장이면 두 번 더해지지 않게, 검산이 맞은 한 장만 쓴다
+        const cals=[];for(const c of[...r.cals].sort((a,b)=>!!b.ok-!!a.ok))if(!cals.some(x=>x.y===c.y&&x.m===c.m))cals.push(c);
+        drawDays(cals,matchDays(cals,app.entries(),app.plan),cals.some(c=>app.plan(`${c.y}-${p2(c.m)}`).some(p=>!p.income)),r.cals.length>cals.length);return pics()}
+      rows=compare(r.items,app.entries(),app.today(),app.plan);
       $('shT').textContent=rows.length?`${rows.length}건을 읽었어요`:'금액을 찾지 못했어요';
       $('shP').textContent=rows.length?'금액과 날짜가 사진과 같은지 보고 추가를 누르세요. 틀린 곳은 바로 고칠 수 있어요.':'금액이 보이게 다시 찍거나, 직접 적어 주세요.';
-      draw(r.skip,r.miss);$('shFull').src=r.full;$('shAll').hidden=false;
-    }catch(e){console.error(e);busy=false;$('shT').textContent='읽지 못했어요';$('shP').textContent=worker?'사진 파일이 맞는지 확인하고 다시 골라 주세요.':'인터넷 연결을 확인하고 다시 해 주세요.'}
+      // 이어지지 않는 사진 사이에는 못 찍은 기록이 있을 수 있다
+      const cuts=[];rows.forEach((x,i)=>{const p=rows[i-1];if(p&&p.chain!==x.chain)cuts.push(p.date===x.date?md(x.date):`${md(p.date)}과 ${md(x.date)} 사이`)});
+      draw([cuts.length?`사진이 이어지지 않는 곳이 있어요(${cuts.join(', ')}). 빠진 기록이 없는지 봐 주세요.`:'',r.bad?`열지 못한 사진이 ${r.bad}장 있어요.`:'',r.miss?'못 읽은 기록이 있을 수 있어요. 사진과 건수를 비교해 주세요.':'',r.skip.length?`기록이 아닌 것 같아 뺀 금액: ${r.skip.map(n=>app.won(n)+'원').join(', ')}`:''].filter(Boolean).join(' '));
+      pics();
+    }catch(e){if(!alive())return;console.error(e);busy=false;$('shT').textContent='읽지 못했어요';$('shP').textContent=worker?'사진 파일이 맞는지 확인하고 다시 골라 주세요.':'인터넷 연결을 확인하고 다시 해 주세요.'}
   }
   async function save(){
     if(busy)return;const list=rows.filter(r=>r.on);
-    const i=rows.findIndex(r=>r.on&&(!r.amt||!r.date));if(i>=0){$((rows[i].amt?'shD':'shA')+i).focus();return app.toast(rows[i].amt?'날짜를 적어 주세요.':'금액을 적어 주세요.')}
-    busy=true;count();let n=0;
-    try{for(const r of list){await app.add({date:r.date,name:r.name,amt:r.amt,income:r.income},n);r.on=false;n++}$('shot').close();app.done(list[0].date,n)}
-    catch(e){console.error(e);app.toast(`${n}건만 저장했어요. 다시 눌러 주세요.`)}
+    const i=rows.findIndex(r=>r.on&&(!r.amt||!r.date));if(i>=0){const el=$((rows[i].amt?'shD':'shA')+i),d=el.closest('details.mm');if(d)d.open=true;el.focus();return app.toast(rows[i].amt?'날짜를 적어 주세요.':'금액을 적어 주세요.')}
+    busy=true;count();
+    try{await app.add(list.map(r=>({date:r.date,name:r.name,amt:r.amt,income:!!r.income})));rows=[];$('shot').close()}
+    catch(e){console.error(e);app.toast('저장하지 못했어요. 다시 눌러 주세요.')}
     busy=false;count();
   }
   function init(a){
     app=a;
     $('shPick').onclick=()=>$('shFile').click();
-    $('shFile').onchange=()=>{const f=$('shFile').files[0];$('shFile').value='';if(f)open(f)};
+    $('shFile').onchange=()=>{const f=[...$('shFile').files];$('shFile').value='';if(f.length)open(f)};
     $('shGo').onclick=save;$('shNo').onclick=()=>$('shot').close();
     document.addEventListener('paste',ev=>{
-      const f=[...(ev.clipboardData?.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'))?.getAsFile();
-      if(f&&!document.querySelector('dialog[open]')){ev.preventDefault();open(f)}
+      const f=[...(ev.clipboardData?.items||[])].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);
+      if(f.length&&!document.querySelector('dialog[open]')){ev.preventDefault();open(f)}
     });
   }
-  return{init,open,read,parse,dateIn};
+  return{init,open,read,parse,dateIn,pile,arrange,sign,match,compare,calendar,matchDays};
 })();
