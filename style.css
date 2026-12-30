@@ -99,6 +99,17 @@ details p{color:var(--soft);font-size:14px;margin-bottom:10px}
 @media(min-width:860px){.hero{grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr)}.low{grid-template-columns:1fr 1fr}}
 
 /* ---- 공개용에서 더한 것 ---- */
+#owner{color:var(--soft);margin-top:12px;overflow-wrap:anywhere}#owner+#bal{margin-top:0}
+.tell{color:var(--soft);font-size:14px;margin:0 0 10px}
+#meLine{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin-bottom:8px}#meLine span{overflow-wrap:anywhere}#me{color:var(--ink);font-weight:500}
+#who{border:0;border-radius:14px;background:var(--band);color:var(--ink);padding:24px 20px;width:min(420px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}
+#who::backdrop{background:var(--bg)}
+#who h2{font-size:26px;margin-bottom:6px}#who p{color:var(--soft);font-size:15px}
+#wIn{height:56px;font-size:20px}
+#who #wMiss{color:var(--rose);margin-top:10px;overflow-wrap:anywhere}
+#wNew,#wList button{width:100%;margin-top:8px;padding:10px 14px;text-align:left;overflow-wrap:anywhere}
+#wLost{margin-top:8px}
+#who #wS{font-size:13px;margin-top:12px}
 #mine{border-top:1px solid var(--line)}
 #mine .in{grid-template-columns:minmax(0,1fr)}
 #mine p{color:var(--soft);max-width:62ch}

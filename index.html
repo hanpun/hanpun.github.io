@@ -16,7 +16,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=2">
 </head>
 <body>
 <p id="note" role="status" hidden></p>
@@ -24,6 +24,7 @@
   <section aria-label="남은 돈">
     <div class="top"><div style="display:flex;align-items:center;gap:8px"><h1>한푼</h1><button class="link" id="help" type="button">사용법</button></div>
       <div class="nav"><button id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button id="next" aria-label="다음 달">›</button></div></div>
+    <p id="owner" hidden></p>
     <p id="bal" class="num" aria-live="polite">…</p>
     <p id="say">불러오는 중이에요.</p><button class="link" id="toFix" type="button" hidden>메우는 방법 보기</button>
     <svg id="chart" role="img" aria-label="이번 달 잔액 흐름"></svg>
@@ -71,6 +72,7 @@
     <h3>매달 나가는 돈</h3>
     <div id="fixed"></div><button data-add="fixed">항목 추가</button>
     <h3>돌려받는 돈</h3>
+    <p class="tell">매달 받는 페이백이에요. 용돈에 더해져요.</p>
     <div id="plus"></div><button data-add="plus">항목 추가</button>
     <details id="lunch"><summary>점심값 계산 (한 끼 × 일수)</summary>
     <div class="lunch">
@@ -86,14 +88,27 @@
 
 <footer class="band" id="mine"><div class="in"><section>
   <h2>내 기록</h2>
+  <p id="meLine"><span>지금 아이디: <b id="me"></b></span><button class="link" id="reId" type="button">아이디 바꾸기</button><button class="link" id="swId" type="button">다른 아이디로 들어가기</button></p>
   <p>한푼은 광고도 구독도 없는 무료 가계부예요. 적은 내용은 서버로 보내지 않고 이 기기의 브라우저에만 저장해요. 폰을 바꾸거나 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요.</p>
   <div class="acts"><button class="go" id="bk" type="button">백업 파일 만들기</button><button id="rs" type="button">백업 불러오기</button><button id="inst" type="button" hidden>앱처럼 설치</button><button class="link" id="wipe" type="button">모든 기록 지우기</button></div>
   <input type="file" id="rf" accept=".json,application/json" aria-label="백업 파일 고르기" hidden>
   <p id="bkAt" style="font-size:14px;margin-top:10px"></p>
 </section></div></footer>
 
-<dialog id="setup" aria-labelledby="suT">
+<dialog id="who" aria-labelledby="wT">
   <div class="hint" id="hint" hidden></div>
+  <h2 id="wT"></h2><p id="wP"></p>
+  <form id="wf" autocomplete="off">
+    <label for="wIn">아이디</label><input id="wIn" maxlength="30" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" autofocus>
+    <p id="wMiss" role="status" hidden></p>
+    <button id="wNew" type="button" hidden></button>
+    <div class="acts"><button class="go" id="wGo" type="submit"></button><button id="wNo" type="button" hidden>취소</button></div>
+    <button class="link" id="wLost" type="button" aria-expanded="false">아이디가 기억 안 나요</button>
+    <div id="wList" hidden></div>
+  </form>
+  <p id="wS">가입이 아니에요. 비밀번호도 없고, 아이디는 이 기기에만 저장돼요.</p>
+</dialog>
+<dialog id="setup" aria-labelledby="suT">
   <h2 id="suT" tabindex="-1" style="outline:0">한 달에 얼마 쓸 수 있을까요?</h2>
   <p>아는 것만 적으세요. 계산은 알아서 하고, 나중에 언제든 고칠 수 있어요.</p>
   <form id="sf" autocomplete="off">
@@ -117,7 +132,7 @@
 </dialog>
 <div id="toast" role="status" hidden><span></span><button hidden>되돌리기</button></div>
 <noscript><p class="band">이 가계부는 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
-<script src="./store.js"></script>
-<script src="./app.js"></script>
+<script src="./store.js?v=2"></script>
+<script src="./app.js?v=2"></script>
 </body>
 </html>

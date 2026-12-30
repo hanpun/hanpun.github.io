@@ -91,7 +91,7 @@ function drawList(list){
       a.map(e=>`<div class="row${e.id===editing?' on':''}"><button class="ed" data-ed="${esc(e.id)}"><span>${esc(e.name||'내용 없음')}</span><span class="num">${e.income?'+':'−'}${won(e.amt)}원</span></button><button class="x" data-del="${esc(e.id)}" aria-label="${esc(e.name)} 삭제">×</button></div>`).join('')
   }).join('')||'<p class="none">이 달에는 아직 기록이 없어요.</p>';
 }
-const line=(k,x,i)=>`<div class="pl"><input id="${k}N${i}" data-k="${k}" data-i="${i}" data-p="name" maxlength="40" value="${esc(x.name)}" placeholder="항목 이름" aria-label="항목 이름"><input id="${k}A${i}" class="money" inputmode="numeric" data-k="${k}" data-i="${i}" data-p="amt" value="${won(x.amt)}" aria-label="${esc(x.name||'항목')} 금액"><button class="x" data-rm="${k}" data-i="${i}" aria-label="${esc(x.name||'항목')} 삭제">×</button></div>`;
+const line=(k,x,i)=>`<div class="pl"><input id="${k}N${i}" data-k="${k}" data-i="${i}" data-p="name" maxlength="40" value="${esc(x.name)}" placeholder="${k==='plus'?'예: 페이백':'항목 이름'}" aria-label="항목 이름"><input id="${k}A${i}" class="money" inputmode="numeric" data-k="${k}" data-i="${i}" data-p="amt" value="${won(x.amt)}" aria-label="${esc(x.name||'항목')} 금액"><button class="x" data-rm="${k}" data-i="${i}" aria-label="${esc(x.name||'항목')} 삭제">×</button></div>`;
 function drawPlan(force){
   const src=plans[planId(month)]||blank(),sig=month+JSON.stringify(src);
   const busy=dirty||($('plan').contains(document.activeElement)&&shown.slice(0,7)===month);
@@ -288,7 +288,7 @@ $('sf').onsubmit=ev=>{
 };
 $('sNo').onclick=endSetup;
 $('setup').addEventListener('cancel',ev=>{ev.preventDefault();endSetup()});
-function first(){if(!setup&&!Object.keys(plans).length&&!entries.length){hint();setupSum();$('sMid').hidden=today().slice(8)==='01';$('setup').showModal();$('suT').focus()}else if(!seen)tour()}
+function first(){if(!setup&&!Object.keys(plans).length&&!entries.length){setupSum();$('sMid').hidden=today().slice(8)==='01';$('setup').showModal();$('suT').focus()}else if(!seen)tour()}
 
 // ---- 어디서 열었는지에 따른 안내 ----
 // 카톡이나 인스타 안에서 열면 기록이 그 앱 안에만 남고, 아이폰은 홈 화면 앱과 사파리의 저장 공간이 따로다.
@@ -313,7 +313,7 @@ function ask(text,yes){
   return new Promise(r=>{const end=v=>{if($('ask').open)$('ask').close();r(v)};$('askY').onclick=()=>end(true);$('askN').onclick=()=>end(false);$('ask').oncancel=()=>r(false)});
 }
 function backupLine(){
-  let t=null;try{t=localStorage.getItem('hanpun:backup')}catch{}
+  let t=null;try{t=localStorage.getItem(HanpunStore.bkKey(slot))}catch{}
   $('bkAt').textContent=t?`마지막 백업: ${+t.slice(0,4)}년 ${md(t)}`:'아직 백업한 적이 없어요.';
 }
 $('bk').onclick=()=>{
@@ -321,7 +321,7 @@ $('bk').onclick=()=>{
   chain=chain.then(()=>{
     const u=URL.createObjectURL(new Blob([JSON.stringify(db.dump(),null,1)],{type:'application/json'})),a=document.createElement('a');
     a.href=u;a.download='한푼-백업-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
-    try{localStorage.setItem('hanpun:backup',today())}catch{}
+    try{localStorage.setItem(HanpunStore.bkKey(slot),today())}catch{}
     backupLine();toast('백업 파일을 만들었어요. 다운로드 폴더를 확인해 주세요.');
   }).catch(fail);
 };
@@ -330,21 +330,75 @@ $('rf').onchange=async()=>{
   const f=$('rf').files[0];$('rf').value='';if(!f||(!db&&!broken))return;
   let docs;try{docs=HanpunStore.check(JSON.parse(await f.text()))}catch(e){console.error(e);return toast('한푼 백업 파일이 아니거나 내용이 손상됐어요. 지금 기록은 그대로예요.')}
   const n=Object.keys(docs).filter(k=>k.startsWith('entries/')).length;
-  if(!await ask(`백업에 있는 기록 ${n}건으로 바꿀까요?\n지금 이 기기에 있는 기록 ${entries.length}건은 지워져요.`,'바꾸기'))return;
-  if(broken){try{HanpunStore.recover(docs);location.reload()}catch(e){fail(e)}return}
+  if(!await ask(`백업에 있는 기록 ${n}건으로 바꿀까요?\n지금 이 아이디로 적은 기록 ${entries.length}건은 지워져요.`,'바꾸기'))return;
+  if(broken){try{HanpunStore.recover(docs,slot);jump(slot)}catch(e){fail(e)}return}
   try{await chain;dirty=false;resetForm();db.replace(docs);toast(`기록 ${n}건을 불러왔어요.`)}catch(e){fail(e)}
 };
 $('wipe').onclick=async()=>{
-  if(!db||!await ask(`이 기기에 있는 기록 ${entries.length}건과 한 달 계획을 모두 지울까요?\n지우면 되돌릴 수 없어요.`,'모두 지우기'))return;
-  try{await chain;dirty=false;db.replace({});location.reload()}catch(e){fail(e)}
+  if(!db||!await ask(`${myName()} 아이디의 기록 ${entries.length}건과 한 달 계획을 모두 지울까요?\n아이디도 함께 지워지고, 되돌릴 수 없어요.`,'모두 지우기'))return;
+  try{await chain;dirty=false;HanpunStore.drop(slot);location.reload()}catch(e){fail(e)}
 };
+
+// ---- 들어올 때마다 누구의 가계부인지 확인 ----
+// 잠금 기능이 아니다. 아이디마다 기록을 따로 보여 줄 뿐이고, 잊었을 때는 목록에서 고를 수 있다.
+let slot=null,mode='enter',locked=false,hidAt=0;
+const AWAY=5*60*1000; // 이만큼 자리를 비웠다 돌아오면 다시 묻는다
+const myName=()=>HanpunStore.list().find(x=>x.slot===slot)?.name||'';
+function showOwner(){const n=myName();$('owner').textContent=n+'의 남은 돈';$('owner').hidden=!n;$('me').textContent=n}
+function jump(s){try{sessionStorage.setItem('hanpun:go',s)}catch{}location.reload()}
+function gate(m='enter'){
+  mode=m;locked=m==='enter';
+  const L=HanpunStore.list(),some=L.some(x=>x.name),old=L.some(x=>!x.name),re=m==='rename';
+  $('wT').textContent=re?'아이디 바꾸기':some?'누구의 가계부인가요?':'아이디를 정해 주세요';
+  $('wP').textContent=re?'기록은 그대로 두고 아이디만 바꿔요.':some?'쓰던 아이디를 적어 주세요.'
+    :'한글, 영문, 특수기호 아무거나 괜찮아요. 들어올 때마다 이 아이디로 누구의 가계부인지 확인해요.'+(old?' 이 기기에 적어 둔 기록은 그대로 이어져요.':'');
+  $('wGo').textContent=re?'바꾸기':some?'들어가기':'시작하기';
+  $('wNo').hidden=!re;$('wLost').hidden=re||!some;$('wList').hidden=true;$('wLost').setAttribute('aria-expanded','false');
+  $('wIn').value=re?myName():'';miss('');
+  if(!L.length)hint();else $('hint').hidden=true;
+  if(!$('who').open)$('who').showModal();
+  $('wIn').focus();
+}
+function miss(t,fresh){$('wMiss').textContent=t;$('wMiss').hidden=!t;$('wNew').hidden=!fresh;if(fresh)$('wNew').textContent=`${fresh} 아이디로 새로 만들기`}
+function enter(s){
+  if(slot!==null&&s!==slot)return jump(s);
+  locked=false;$('who').close();if(slot===null)start(s);
+}
+function make(n){try{enter(HanpunStore.create(n))}catch(e){console.error(e);miss('이 브라우저에서는 기록을 저장할 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요.')}}
+$('wf').onsubmit=ev=>{
+  ev.preventDefault();const n=HanpunStore.clean($('wIn').value),hit=n&&HanpunStore.find(n);
+  if(!n){$('wIn').focus();return miss('아이디를 적어 주세요.')}
+  if(mode==='rename'){
+    if(hit&&hit.slot!==slot)return miss('이 기기에 이미 있는 아이디예요. 다른 이름을 적어 주세요.');
+    try{HanpunStore.rename(slot,n)}catch(e){return fail(e)}
+    $('who').close();showOwner();return toast('아이디를 바꿨어요.');
+  }
+  if(hit)return enter(hit.slot);
+  if(!HanpunStore.list().some(x=>x.name))return make(n);
+  miss(`이 기기에는 ${n} 아이디가 없어요. 잘못 적었다면 고쳐 주세요. 처음이라면 새로 만들 수 있어요.`,n);
+};
+$('wIn').oninput=()=>miss('');
+$('wNew').onclick=()=>{const n=HanpunStore.clean($('wIn').value),hit=HanpunStore.find(n);hit?enter(hit.slot):make(n)};
+$('wNo').onclick=()=>$('who').close();
+$('wLost').onclick=()=>{
+  const l=$('wList'),on=l.hidden;l.hidden=!on;$('wLost').setAttribute('aria-expanded',on);l.textContent='';
+  if(on)HanpunStore.list().filter(x=>x.name).forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x.name;b.onclick=()=>enter(x.slot);l.append(b)});
+};
+$('who').addEventListener('cancel',ev=>{if(locked)ev.preventDefault()});
+$('who').onclose=()=>{if(locked&&!$('who').open)$('who').showModal()};
+$('reId').onclick=()=>{if(slot!==null)gate('rename')};
+$('swId').onclick=()=>{if(dirty)savePlan();chain.then(()=>location.reload())};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(slot!==null&&hidAt&&Date.now()-hidAt>=AWAY)gate()});
+addEventListener('pageshow',ev=>{if(ev.persisted&&slot!==null)gate()});
 
 // ---- 시작 ----
 let asked=false;
 const say=m=>{$('note').textContent=m;$('note').hidden=!m};
-$('dt').value=defDate();formMode();render();backupLine();
+$('dt').value=defDate();formMode();render();
 new ResizeObserver(draw).observe($('chart'));
-try{db=HanpunStore.open()}catch(e){
+function start(s){
+slot=s;showOwner();backupLine();
+try{db=HanpunStore.open(slot)}catch(e){
   console.error(e);broken=e.code==='broken';
   say(broken?'저장된 기록을 읽지 못했어요. 원본은 지우지 않고 그대로 두었어요. 백업 파일이 있다면 불러와 주세요.':'이 브라우저에서는 기록을 저장할 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요.');
 }
@@ -356,5 +410,10 @@ if(db){
   db.collection('adjust').onSnapshot(q=>{adj=Object.fromEntries(q.docs.map(d=>[d.id,d.data().way]));ok('adjust')});
   navigator.storage?.persist?.().catch(()=>{});
 }
+}
+try{
+  let s=null;try{s=sessionStorage.getItem('hanpun:go');sessionStorage.removeItem('hanpun:go')}catch{}
+  if(s!==null&&HanpunStore.list().some(x=>x.slot===+s))start(+s);else gate();
+}catch(e){console.error(e);say('이 브라우저에서는 기록을 저장할 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요.')}
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(e=>console.error(e));
 }

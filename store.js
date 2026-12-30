@@ -1,7 +1,9 @@
 'use strict';
 // 기록을 이 기기의 브라우저(localStorage)에만 저장한다. 서버로 보내는 코드는 없다.
 const HanpunStore=(()=>{
-  const KEY='hanpun:v1',MAX=1e12;
+  const MAX=1e12;
+  // 아이디마다 자리(slot)가 하나씩 있다. 0번은 아이디 기능이 생기기 전부터 쓰던 자리라 이름을 바꾸지 않는다.
+  const keyOf=s=>s?'hanpun:v1:'+s:'hanpun:v1',nameKey=s=>'hanpun:id:'+s,bkKey=s=>s?'hanpun:backup:'+s:'hanpun:backup';
   const copy=x=>JSON.parse(JSON.stringify(x));
   const err=(code,e)=>Object.assign(e instanceof Error?e:new Error(code),{code});
   const day=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s);if(!m)return false;const d=new Date(+m[1],m[2]-1,+m[3]);return d.getMonth()===m[2]-1&&d.getDate()===+m[3]};
@@ -23,8 +25,23 @@ const HanpunStore=(()=>{
     }
     return out;
   }
-  function open(){
-    const subs=[];
+  // ---- 아이디: 잠금이 아니라 누구의 기록인지 가르는 이름표다 ----
+  const clean=s=>String(s).normalize('NFC').replace(/\s+/g,' ').trim(),same=s=>clean(s).toLowerCase();
+  function list(){
+    const slots=new Set();
+    for(let i=0;i<localStorage.length;i++){const m=/^hanpun:(?:v1|v1:(\d+)|id:(\d+))$/.exec(localStorage.key(i));if(m)slots.add(+(m[1]??m[2]??0))}
+    return[...slots].sort((a,b)=>a-b).map(slot=>({slot,name:localStorage.getItem(nameKey(slot))||''}));
+  }
+  const find=name=>list().find(x=>x.name&&same(x.name)===same(name));
+  const rename=(slot,name)=>{try{localStorage.setItem(nameKey(slot),clean(name))}catch(e){throw err('quota_exceeded',e)}};
+  // 아이디 없이 쓰던 기록이 있으면 그 자리를 이어받고, 없으면 새 자리를 만든다
+  function create(name){
+    const L=list(),slot=L.find(x=>!x.name)?.slot??(L.length?Math.max(...L.map(x=>x.slot))+1:0);
+    rename(slot,name);return slot;
+  }
+  const drop=slot=>[keyOf(slot),nameKey(slot),bkKey(slot)].forEach(k=>localStorage.removeItem(k));
+  function open(slot=0){
+    const KEY=keyOf(slot),subs=[];
     localStorage.setItem(KEY+':test','1');localStorage.removeItem(KEY+':test'); // 저장이 막힌 브라우저면 여기서 바로 알 수 있다
     const load=()=>{const s=localStorage.getItem(KEY);if(!s)return{};try{return check(JSON.parse(s))}catch(e){throw err('broken',e)}};
     let docs=load();
@@ -45,6 +62,6 @@ const HanpunStore=(()=>{
       replace:d=>save(check(pack(d)))};
   }
   // 깨진 저장본은 따로 남겨 두고, 백업으로 새로 시작한다
-  function recover(d){localStorage.setItem(KEY+':broken',localStorage.getItem(KEY)||'');localStorage.setItem(KEY,JSON.stringify({app:'hanpun',v:1,docs:d}))}
-  return{open,check,recover};
+  function recover(d,slot=0){const KEY=keyOf(slot);localStorage.setItem(KEY+':broken',localStorage.getItem(KEY)||'');localStorage.setItem(KEY,JSON.stringify({app:'hanpun',v:1,docs:d}))}
+  return{open,check,recover,clean,list,find,rename,create,drop,bkKey};
 })();
