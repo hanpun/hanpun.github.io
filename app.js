@@ -10,7 +10,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1
 const shift=(m,n)=>{const d=new Date(+m.slice(0,4),+m.slice(5)-1+n,1);return d.getFullYear()+'-'+p2(d.getMonth()+1)};
 const days=m=>new Date(+m.slice(0,4),+m.slice(5),0).getDate();
 const md=d=>+d.slice(5,7)+'월 '+ +d.slice(8)+'일';
-const blank=()=>({salary:0,invest:0,lunchPrice:0,lunchDays:0,lunchPoint:0,fixed:[],plus:[]});
+const blank=()=>({salary:0,invest:0,lunchPrice:0,lunchDays:0,lunchPoint:0,safe:[],fixed:[],plus:[]});
 const F={salary:'salary',invest:'invest',lp:'lunchPrice',ld:'lunchDays',lpt:'lunchPoint'};
 
 let db=null,plans={},entries=[],carry=true,seen=true,theme=null,adj={},live={},month=today().slice(0,7),editing=null,dateTouched=false;
@@ -22,13 +22,13 @@ let draft=blank(),shown='',dirty=false,chain=Promise.resolve();
 // ---- 계산 ----
 const lunch=p=>Math.max(0,p.lunchPrice*p.lunchDays-p.lunchPoint);
 const add=a=>a.reduce((s,x)=>s+(x.amt||0),0);
-const calc=p=>{const fixed=lunch(p)+add(p.fixed),free=p.salary-p.invest-fixed,plus=add(p.plus);return{fixed,free,plus,allow:free+plus}};
+const calc=p=>{const fixed=lunch(p)+add(p.fixed),safe=add(p.safe),free=p.salary-safe-p.invest-fixed,plus=add(p.plus);return{fixed,safe,free,plus,allow:free+plus}};
 const planId=m=>{const k=Object.keys(plans).sort();return k.filter(x=>x<=m).pop()};
 const planOf=m=>dirty&&m===month?draft:plans[planId(m)]||blank();
 const of=m=>entries.filter(e=>e.date.slice(0,7)===m);
 const flow=m=>of(m).reduce((s,e)=>s+(e.income?e.amt:-e.amt),0);
 // 첫 달부터 차례로 계산한다. 모자란 돈은 고른 방법대로 다음 달들에 반영한다.
-//  carry: 다음 달에서 그대로 빼기 / spread: 세 달에 나눠 빼기 / invest: 다음 달 저축에서 옮기기
+//  carry: 다음 달에서 그대로 빼기 / spread: 세 달에 나눠 빼기 / invest: 다음 달 투자에서 옮기기 (적금·청약은 건드리지 않는다)
 const thirds=D=>[2,1,0].map(i=>Math.floor((D+i)/3)); // 남는 1~2원은 앞 달부터: 합은 항상 D
 function led(to,force={}){
   const first=Object.keys(plans).sort()[0],mv={},sp={};let c=0;
@@ -64,10 +64,10 @@ function render(){
     :L.allow<0?`한 달 계획이 ${won(-L.allow)}원 모자라요. 수입과 나가는 돈을 확인해 주세요.`
     :bal<0?'쓸 수 있는 돈보다 '+won(-bal)+'원 더 썼어요.'
     :left?'이번 달 '+left+'일 남았어요. 하루 '+won(Math.floor(bal/left))+'원씩 쓸 수 있어요.':'이 달에 남은 돈이에요.';
-  $('sum').innerHTML=[['한 달 용돈',L.allow],L.over?['지난달에서 넘어온 돈',L.over]:0,L.moved?['저축에서 옮긴 돈',L.moved]:0,L.later?[L.later>0?'뒤로 미룬 돈':'나눠 빼는 돈',L.later]:0,['쓴 돈',out],inc?['들어온 돈',inc]:0].filter(Boolean)
+  $('sum').innerHTML=[['한 달 용돈',L.allow],L.over?['지난달에서 넘어온 돈',L.over]:0,L.moved?['투자에서 옮긴 돈',L.moved]:0,L.later?[L.later>0?'뒤로 미룬 돈':'나눠 빼는 돈',L.later]:0,['쓴 돈',out],inc?['들어온 돈',inc]:0].filter(Boolean)
     .map(([a,b])=>`<div><dt>${a}</dt><dd class="num">${won(b)}원</dd></div>`).join('');
   $('moved').hidden=!L.moved;
-  $('moved').textContent=L.moved?`이 달은 저축할 돈에서 ${won(L.moved)}원을 옮겨 지난달에 모자란 돈을 메워요. 실제 저축은 ${won(planOf(month).invest-L.moved)}원이에요.`:'';
+  $('moved').textContent=L.moved?`이 달은 투자할 돈에서 ${won(L.moved)}원을 옮겨 지난달에 모자란 돈을 메워요. 실제 투자는 ${won(planOf(month).invest-L.moved)}원이에요.`:'';
   drawList(list);drawPlan();drawFix(bal,list);draw();place();
 }
 function drawFix(bal,list){
@@ -82,7 +82,7 @@ function drawFix(bal,list){
   const card=(way,title,what,amt)=>`<b>${title}</b><p><span>${what}</span><span class="num">−${won(amt)}원</span></p><p><span>${nm}에 남는 돈</span><span class="num">${won(led(n,{[month]:way}).bal)}원</span></p>`;
   $('wCarry').nextElementSibling.innerHTML=card('carry','한 번에 빼기',`${nm} 용돈에서 빠지는 돈`,D);
   $('wSpread').nextElementSibling.innerHTML=card('spread','세 달에 나눠 빼기',`${end}까지 매달 빠지는 돈${odd}`,one);
-  $('wInvest').nextElementSibling.innerHTML=card('invest','저축을 줄여서 메우기',`${nm} 저축에서 빠지는 돈`,cut);
+  $('wInvest').nextElementSibling.innerHTML=card('invest','투자를 줄여서 메우기',`${nm} 투자에서 빠지는 돈`,cut);
   $('wInvest').parentElement.hidden=!cut;
   const w=adj[month];$(w==='spread'?'wSpread':w==='invest'?'wInvest':'wCarry').checked=true;
   $('wInvest').disabled=!live.adjust||!cut;$('wCarry').disabled=$('wSpread').disabled=!live.adjust;
@@ -96,22 +96,26 @@ function drawList(list){
   }).join('')||'<p class="none">이 달에는 아직 기록이 없어요.</p>';
   if($('delAll'))$('delAll').hidden=!list.length;
 }
-const line=(k,x,i)=>`<div class="pl"><textarea rows="1" id="${k}N${i}" data-k="${k}" data-i="${i}" data-p="name" maxlength="40" placeholder="${k==='plus'?'예: 페이백':'항목 이름'}" aria-label="항목 이름" class="ln" enterkeyhint="next">${esc(x.name)}</textarea><textarea rows="1" id="${k}A${i}" class="ln money" data-k="${k}" data-i="${i}" data-p="amt" aria-label="${esc(x.name||'항목')} 금액" placeholder="0" enterkeyhint="next">${x.amt?won(x.amt):''}</textarea><button class="x" data-rm="${k}" data-i="${i}" aria-label="${esc(x.name||'항목')} 삭제">×</button></div>`;
+const line=(k,x,i)=>`<div class="pl"><textarea rows="1" id="${k}N${i}" data-k="${k}" data-i="${i}" data-p="name" maxlength="40" placeholder="${k==='plus'?'예: 페이백':k==='safe'?'예: 적금':'항목 이름'}" aria-label="항목 이름" class="ln" enterkeyhint="next">${esc(x.name)}</textarea><textarea rows="1" id="${k}A${i}" class="ln money" data-k="${k}" data-i="${i}" data-p="amt" aria-label="${esc(x.name||'항목')} 금액" placeholder="0" enterkeyhint="next">${x.amt?won(x.amt):''}</textarea><button class="x" data-rm="${k}" data-i="${i}" aria-label="${esc(x.name||'항목')} 삭제">×</button></div>`;
+// 매달 나가는 돈에 적어 둔 적금이나 청약. 누르면 적금·청약으로 옮긴다
+const toSafe=()=>typeof HanpunMemo==='undefined'?[]:draft.fixed.filter(x=>x.amt&&HanpunMemo.safe(x.name));
 function drawPlan(force){
   const src=plans[planId(month)]||blank(),sig=month+JSON.stringify(src);
   const busy=dirty||($('plan').contains(document.activeElement)&&shown.slice(0,7)===month);
   if(force||(!busy&&sig!==shown)){
     if(!force){draft=structuredClone(src);shown=sig}
     for(const i in F)$(i).value=draft[F[i]]?won(draft[F[i]]):'';
-    for(const k of['fixed','plus'])$(k).innerHTML=draft[k].map((x,i)=>line(k,x,i)).join('');
+    for(const k of['safe','fixed','plus'])$(k).innerHTML=draft[k].map((x,i)=>line(k,x,i)).join('');
   }
-  const c=calc(draft),tot=Math.max(draft.salary,draft.invest+c.fixed,1);
-  $('bar').innerHTML=[[draft.invest,'var(--dusk)'],[c.fixed,'var(--ink)'],[Math.max(0,c.free),'var(--btn)']].map(([n,b])=>`<i style="width:${n/tot*100}%;background:${b}"></i>`).join('');
-  $('key').innerHTML=[['저축·투자',draft.invest,'var(--dusk)'],['고정비',c.fixed,'var(--ink)'],['자유롭게 쓰는 돈',c.free,'var(--btn)'],['돌려받는 돈',c.plus,''],['한 달 용돈',c.allow,'']]
+  const c=calc(draft),tot=Math.max(draft.salary,c.safe+draft.invest+c.fixed,1);
+  $('bar').innerHTML=[[c.safe,'var(--soft)'],[draft.invest,'var(--dusk)'],[c.fixed,'var(--ink)'],[Math.max(0,c.free),'var(--btn)']].map(([n,b])=>`<i style="width:${n/tot*100}%;background:${b}"></i>`).join('');
+  $('key').innerHTML=[['적금·청약',c.safe,'var(--soft)'],['투자',draft.invest,'var(--dusk)'],['고정비',c.fixed,'var(--ink)'],['자유롭게 쓰는 돈',c.free,'var(--btn)'],['돌려받는 돈',c.plus,''],['한 달 용돈',c.allow,'']]
     .map(([a,n,b])=>`<div><span${b?` style="--c:${b}"`:''}>${a}</span><span class="num">${won(n)}원</span></div>`).join('');
   const raw=draft.lunchPrice*draft.lunchDays;
   $('lres').textContent=`${won(raw)}원에서 포인트 ${won(draft.lunchPoint)}원을 빼면 ${won(lunch(draft))}원이 나가요.`;
   $('twice').hidden=!(lunch(draft)&&draft.fixed.some(x=>x.amt&&/점심/.test(x.name)));
+  $('mixed').hidden=!(draft.old&&draft.invest);
+  const mv=toSafe();$('toSafe').hidden=!mv.length;$('toSafe').textContent=mv.length?`${mv[0].name}${mv.length>1?` 외 ${mv.length-1}개`:''} 여기로 옮기기`:'';
   const nx=Object.keys(plans).sort().find(k=>k>month);
   $('from').textContent=nx?`지금 보는 ${+month.slice(5)}월 계획이에요. ${+nx.slice(5)}월은 따로 적은 계획으로 계산돼요.`:`지금 보는 ${+month.slice(5)}월과 그다음 달에 적용돼요. 지난 달은 바뀌지 않아요.`;
   $('carry').checked=carry;
@@ -152,7 +156,7 @@ const saveSet=()=>{const t=HanpunTheme.clean(theme),d={carry,seen:seen?2:0,setup
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function savePlan(){
   if(!db||!live.plans)return;
-  const m=month,d=structuredClone(draft);plans[m]=d;shown=m+JSON.stringify(d);dirty=false;render();
+  delete draft.old;const m=month,d=structuredClone(draft);plans[m]=d;shown=m+JSON.stringify(d);dirty=false;render();
   chain=chain.then(()=>db.doc('plans/'+m).set(d)).catch(fail);
 }
 
@@ -221,6 +225,10 @@ $('plan').addEventListener('focusout',()=>{if(dirty)savePlan()});
 $('plan').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.add){const k=b.dataset.add;draft[k].push({name:'',amt:0});dirty=true;drawPlan(true);$(k+'N'+(draft[k].length-1)).focus()}
+  else if(b.id==='toSafe'){
+    const m=month,was=structuredClone(draft),l=toSafe();draft.fixed=draft.fixed.filter(x=>!l.includes(x));draft.safe.push(...l);drawPlan(true);savePlan();
+    toast('적금·청약으로 옮겼어요.',()=>{if(month!==m)go(m);draft=was;drawPlan(true);savePlan()});
+  }
   else if(b.dataset.rm){
     const k=b.dataset.rm,m=month,was=structuredClone(draft),[g]=draft[k].splice(b.dataset.i,1);drawPlan(true);savePlan();
     toast(cut(g.name,'항목을'),()=>{if(month!==m)go(m);draft=was;drawPlan(true);savePlan()});
@@ -238,7 +246,7 @@ $('toFix').onclick=()=>$('fix').scrollIntoView({block:'start',behavior:matchMedi
 const steps=[
   [()=>$('bal'),'남은 돈','이번 달에 쓸 수 있는 돈이에요. 앞에 −가 붙으면 더 쓴 거예요.'],
   [()=>$('amt'),'기록하기','돈을 쓸 때마다 여기에 금액을 적고 추가를 누르세요.'],
-  [()=>$('key'),'한 달 계획','수입에서 저축과 고정비를 빼면 용돈이 정해져요. 금액은 바로 아래에서 고쳐요.'],
+  [()=>$('key'),'한 달 계획','수입에서 모으는 돈과 고정비를 빼면 용돈이 정해져요. 금액은 바로 아래에서 고쳐요.'],
   [()=>document.querySelector('.nav'),'달 바꾸기','다른 달을 볼 때 눌러요. 계획을 고치면 보고 있는 달부터 바뀌어요.'],
   [()=>$($('toFix').hidden?'say':'toFix'),'돈이 모자랄 때','모자란 만큼 다음 달에 메우는 방법을 여기서 골라요.']];
 let at=null;
@@ -299,13 +307,13 @@ $('copy').onclick=()=>{
 // ---- 첫 설정 ----
 const presets=[['월세',''],['관리비',''],['공과금','전기, 가스, 수도'],['통신비',''],['교통비',''],['구독','넷플릭스, 음악 등']];
 $('sFix').innerHTML=presets.map(([n,d],i)=>`<div class="sr"><label for="sF${i}">${n}${d?`<small>${d}</small>`:''}</label><textarea rows="1" id="sF${i}" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>`).join('');
-const setupPlan=()=>({...blank(),salary:int($('sIn').value),invest:int($('sSave').value),fixed:presets.map(([name],i)=>({name,amt:int($('sF'+i).value)})).filter(x=>x.amt)});
+const setupPlan=()=>({...blank(),salary:int($('sIn').value),invest:int($('sSave').value),safe:[{name:'적금·청약',amt:int($('sSafe').value)}].filter(x=>x.amt),fixed:presets.map(([name],i)=>({name,amt:int($('sF'+i).value)})).filter(x=>x.amt)});
 function setupSum(){const n=calc(setupPlan()).allow;$('sOut').textContent=won(n)+'원'}
 $('sf').addEventListener('input',setupSum);
 function endSetup(){setup=true;saveSet();$('setup').close();if(!seen)tour()}
 $('sf').onsubmit=ev=>{
   ev.preventDefault();const p=setupPlan();
-  if(!p.salary&&!p.invest&&!p.fixed.length){$('sIn').focus();return toast('한 달 수입부터 적어 보세요.')}
+  if(!p.salary&&!p.invest&&!p.safe.length&&!p.fixed.length){$('sIn').focus();return toast('한 달 수입부터 적어 보세요.')}
   const used=int($('sUsed').value);
   chain=chain.then(()=>db.doc('plans/'+month).set(p)).then(()=>used?put({id:'before-start',date:today(),name:'앱 쓰기 전에 쓴 돈',amt:used,income:false,at:Date.now()}):0).then(endSetup).catch(fail);
 };
@@ -448,7 +456,7 @@ addEventListener('pageshow',ev=>{if(ev.persisted&&slot!==null)gate()});
 // ---- 스크린샷 ----
 if(typeof HanpunShot!=='undefined'&&$('shPick'))HanpunShot.init({won,int,today,toast,ready:()=>!!db&&!!live.entries&&!locked,entries:()=>entries,
   // 그 달 계획에 이미 들어 있는 돈. 스크린샷의 같은 돈을 기록으로 또 넣지 않게 견준다
-  plan:m=>{const p=planOf(m);return[{name:'한 달 수입',amt:p.salary,income:true},{name:'저축·투자',amt:p.invest},...p.fixed,...p.plus.map(x=>({...x,income:true}))].filter(x=>x.amt)},
+  plan:m=>{const p=planOf(m);return[{name:'한 달 수입',amt:p.salary,income:true},{name:'투자',amt:p.invest},...p.safe,...p.fixed,...p.plus.map(x=>({...x,income:true}))].filter(x=>x.amt)},
   // 한 번에 넣고, 되돌리기도 한 번에 한다. 토스처럼 위에 있던 기록이 위에 오게 차례를 매긴다
   add:async list=>{
     const at=Date.now(),set=Object.fromEntries(list.map((e,i)=>['entries/'+newId(),{...e,at:at+list.length-1-i}]));await chain;await db.bulk(set);
@@ -499,7 +507,7 @@ try{db=HanpunStore.open(slot)}catch(e){
 }
 if(db){
   const ok=k=>{got[k]=live[k]=true;render();count();if(ready()&&!asked){asked=true;first()}};
-  db.collection('plans').onSnapshot(q=>{plans=Object.fromEntries(q.docs.map(d=>[d.id,{...blank(),...d.data()}]));ok('plans')});
+  db.collection('plans').onSnapshot(q=>{plans=Object.fromEntries(q.docs.map(d=>{const p=d.data();return[d.id,{...blank(),...p,...(p.safe?{}:{old:true})}]}));ok('plans')});
   db.collection('entries').onSnapshot(q=>{entries=q.docs.map(d=>({...d.data(),id:d.id}));ok('entries')});
   db.doc('settings/main').onSnapshot(d=>{const v=d.data()||{};carry=v.carry??true;seen=v.seen===2;setup=!!v.setup;theme=v.theme||null;HanpunTheme.use(theme);paint();ok('settings')});
   db.collection('adjust').onSnapshot(q=>{adj=Object.fromEntries(q.docs.map(d=>[d.id,d.data().way]));ok('adjust')});

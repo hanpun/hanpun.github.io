@@ -2,6 +2,8 @@
 // 메모장에 적은 줄을 읽어 한 달 계획과 기록으로 나눈다. 사람마다 적는 방식이 달라서, 넣기 전에 항상 보여 주고 확인받는다.
 const HanpunMemo=(()=>{
   const $=i=>document.getElementById(i),p2=n=>String(n).padStart(2,'0'),sq=s=>s.replace(/\s/g,'').toLowerCase(),sum=a=>a.reduce((s,r)=>s+r.amt,0);
+  // 이름이 같은지 볼 때 쓴다. "교통비에 달마다"로 저장된 것과 "교통비"를 같은 것으로 본다
+  const bare=s=>s.replace(/^(.{2,}?)\s?(?:에다가?|으로|에)$/,'$1'),nk=s=>bare(sq(s).replace(/한?달마다|다달이/g,''));
   let app=null,rows=[],targets=[],busy=false;
 
   // ---- 금액: 3,500원 / 3500 / 1만 5천원 / 2백만원 / 15.5만 / 삼만원 ----
@@ -71,7 +73,7 @@ const HanpunMemo=(()=>{
       a=a.replace(/^\s*(?:[([]\s*[월화수목금토일](?:요일)?\s*[)\]]|[월화수목금토일]요일|[월화수목금토일](?=\s))/,'');
       o.text=o.text.slice(0,m.index)+keep+' '+a;
     };
-    let m=/(매달|매월)\s*(\d{1,2}일(에)?)?/.exec(t);if(m){o.rec=true;cut(m);return o}
+    let m=/(매달|매월|(?:한\s?)?달마다|다달이)\s*(\d{1,2}일(에)?)?/.exec(t);if(m){o.rec=true;cut(m);return o}
     const near=y=>Math.abs(y-now.getFullYear())<=5;
     if((m=/(^|[^\d])(20\d\d|\d\d)\s*[년.\/\-]\s*(\d{1,2})\s*[월.\/\-]\s*(\d{1,2})(?:\s*일|\.)?(?![\d,])/.exec(t))){
       const y=+m[2]<100?2000+ +m[2]:+m[2];if(near(y)&&+m[3]>=1&&+m[3]<=12&&+m[4]>=1&&+m[4]<=days(y,+m[3])){o.date=iso(y,+m[3],+m[4]);cut(m,m[1]);return o}
@@ -93,11 +95,14 @@ const HanpunMemo=(()=>{
   const CALC=/남(?:은|는)\s*(?:돈|거|것|금액|건|용돈|생활비)|남음|자유롭게|여윳돈|잔액|잔고|합계|총합|소계|(?:^|\s)총(?=[\s계합액:]|지출|$)|나간다|나가는\s*돈|예산|한도|total/i;
   const PAY=/월급(?!날)|급여|실수령|세후|세전|봉급|(?:^|\s)(?:총|월)?수입/,EARN=/알바비|알바\s?급여|과외비?\s?수입|부수입/;
   const BACK=/환급|페이백|캐시백|돌려\s?받|리워드|지원금/;
-  const SAVE=/투자|저축|적금|예금|저금|비상금|펀드|ETF|주식(?!회사)|코인(?!\s?(?:노래|빨래|세탁|워시))/i;
-  const FIX=/월세|관리비|공과금|(?:전기|수도|가스)(?:세|비|요금|료|\s|$)|도시가스|통신|휴대폰|핸드폰|폰\s?요금|인터넷|보험|구독|넷플릭스|유튜브|멜론|교통비|교통카드|기후동행|정기권|대출|이자|할부|회비|헬스|학원|렌탈|청약|연금|학자금|기숙사|주차비|요금|점심값|식대|커피값/;
+  // 투자는 그달 사정에 따라 바꾸는 돈, 적금·청약은 매달 꼭 넣는 돈이라 따로 둔다. 청년주택은 월세일 수도 있어서 그런 말이 있으면 뺀다
+  const INV=/투자|펀드|ETF|주식(?!회사)|코인(?!\s?(?:노래|빨래|세탁|워시))/i,KEEP=/적금|청약|예금|저금|저축|비상금|도약\s?계좌/;
+  const safe=s=>!INV.test(s)&&(KEEP.test(s)||/청년\s?주택/.test(s)&&!/월세|전세|관리비|임대|보증금|대출|이자/.test(s));
+  const PLAN=['salary','safe','invest','fixed','plus'];
+  const FIX=/월세|관리비|공과금|(?:전기|수도|가스)(?:세|비|요금|료|\s|$)|도시가스|통신|휴대폰|핸드폰|폰\s?요금|인터넷|보험|구독|넷플릭스|유튜브|멜론|교통비|교통카드|기후동행|정기권|대출|이자|할부|회비|헬스|학원|렌탈|연금|학자금|기숙사|주차비|요금|점심값|식대|커피값/;
   const IN=/월급|급여|입금|환급|환불|페이백|캐시백|받음|받은|받았|돌려\s?받|알바비|보너스|상여|당첨|중고\s?판매/;
   const ODD=/연봉|보증금|빚|갚|빌려|빌린|빌림|빌렸|목표|생활비|비밀번호|비번|매주|하루|일주일|주당/;
-  const HEAD=[[/^(?:고정비|고정\s?지출|매달\s?나가는\s?(?:돈|것)|월\s?고정비)$/,'fixed'],[/^(?:수입|들어오는\s?돈)$/,'salary'],[/^(?:저축|투자|저축\s?[·,/&]\s?투자)$/,'invest'],[/^(?:돌려받는\s?돈|환급|페이백)$/,'plus'],[/^(?:지출|쓴\s?돈|변동비|변동\s?지출|소비|생활비|사용\s?내역|지출\s?내역)$/,'out']];
+  const HEAD=[[/^(?:고정비|고정\s?지출|매달\s?나가는\s?(?:돈|것)|월\s?고정비)$/,'fixed'],[/^(?:수입|들어오는\s?돈)$/,'salary'],[/^(?:저축|적금\s?[·,/&]\s?청약|모으는\s?돈)$/,'safe'],[/^(?:투자|저축\s?[·,/&]\s?투자)$/,'invest'],[/^(?:돌려받는\s?돈|환급|페이백)$/,'plus'],[/^(?:지출|쓴\s?돈|변동비|변동\s?지출|소비|생활비|사용\s?내역|지출\s?내역)$/,'out']];
   const head=s=>HEAD.find(([re])=>re.test(s.replace(/^[\s#<[(【*]+|[\s>\])】:*]+$/g,'').replace(/\s?(?:목록|항목|정리)$/,'')))?.[1];
   const PART=/^\s*(?:은|는|이|가|을|를|씩|어치|짜리|정도|쯤)(?=[\s)]|$)/;
   function tidy(s){
@@ -112,7 +117,7 @@ const HanpunMemo=(()=>{
   function read(text,{view,plan,entries,calc,now=new Date()}){
     const ctx={view,y:0,m:0,day:'',last:'',sec:'',book:false,i:0},out=[],aim=[];
     const base=mo=>{const y=mo?ctx.y&&ctx.m===mo?ctx.y:ctx.year(mo,1):0,k=mo?y+'-'+p2(mo):view,t=iso(now.getFullYear(),now.getMonth()+1,now.getDate());return k===t.slice(0,7)?t:k+'-01'};
-    const planned=()=>out.some(r=>['salary','invest','fixed','plus'].includes(r.kind));
+    const planned=()=>out.some(r=>PLAN.includes(r.kind));
     const push=r=>out.push({flag:'',hard:false,date:'',name:'',...r});
     const seen=(src,name,v,sign,d,t,extra={})=>{
       const r={src,name,amt:v,...extra},all=name+' '+t,ask=(flag,hard=true)=>{r.flag=[r.flag,flag].filter(Boolean).join(' ');r.hard=r.hard||hard};
@@ -125,7 +130,9 @@ const HanpunMemo=(()=>{
         if(d.date)ctx.last=d.date;return push({...r,kind:inc?'in':'out',date:at||r.date});
       }
       if(/^용돈/.test(name))ask('매달 받는 용돈이면 그대로 두세요.');
-      const k=PAY.test(all)||EARN.test(all)||/^용돈/.test(name)?'salary':BACK.test(all)?'plus':SAVE.test(all)?'invest':FIX.test(all)||d.rec?'fixed':'';
+      const k=PAY.test(all)||EARN.test(all)||/^용돈/.test(name)?'salary':BACK.test(all)?'plus':INV.test(all)?'invest':safe(all)?'safe':FIX.test(all)||d.rec?'fixed':'';
+      if(k==='invest'&&KEEP.test(all))ask('적금이 섞여 있으면 나눠 적어 주세요.');
+      if(d.rec||k==='safe'||k==='invest')r.name=bare(name); // 저금통에 -> 저금통
       if(k)return push({...r,kind:k});
       if(ODD.test(all)){ask('어디에 넣을지 골라 주세요.');return push({...r,kind:'',date:base(d.mo||ctx.m)})}
       if(sign==='+'&&!ctx.last&&!ctx.m)return push({...r,kind:'plus'});
@@ -181,7 +188,7 @@ const HanpunMemo=(()=>{
       const x=list[0],pre=body.slice(0,x.s),post=body.slice(x.e),a=tidy(pre),b=tidy(post),name=a&&b?(sq(a).includes(sq(b))?a:tidy(pre+' '+post.replace(PART,' '))):a||b;
       const monthly=!b&&(d.rec&&!a||/^\s*(?:한\s?달|월)(?:에|에는|엔)?\s*(?:약|대략)?\s*$/.test(pre));
       let v=x.v,extra=mixed?{flag:'괄호 밖의 금액으로 읽었어요.',hard:true}:{};
-      const small=x.bare&&!x.sign&&!d.date&&(v<1000&&(monthly||PAY.test(name)||SAVE.test(name))||v<100&&FIX.test(name));
+      const small=x.bare&&!x.sign&&!d.date&&(v<1000&&(monthly||PAY.test(name)||INV.test(name)||safe(name))||v<100&&FIX.test(name));
       if(small){v*=1e4;extra={flag:'만원으로 읽었어요.',hard:true}}else if(x.tiny){push({src,kind:'',amt:0,name,date:d.date||ctx.day||base(ctx.m),flag:'금액을 찾지 못했어요.',hard:!!(d.date||ctx.day)});continue}
       if(monthly){ // 이름 없이 "한달에 300": 맨 앞이면 수입, 뒤쪽이면 계산한 결과다
         if(small||!planned()&&!ctx.book)push({src,kind:'salary',amt:v,weak:true,flag:'한 달 수입으로 봤어요.',hard:true});
@@ -195,13 +202,13 @@ const HanpunMemo=(()=>{
     out.forEach((r,i)=>{if(r.title!==undefined&&out[i+1]?.kind==='fixed'){r.kind='';r.flag='아래 항목의 합계라 넣지 않아요.'}});
     if(planned())for(const r of out)if(r.loose&&r.kind==='out'){r.kind='fixed';r.guess=false;r.hard=true;r.flag='매달 나가는 돈이 맞는지 골라 주세요.'}
     // 똑같은 줄이 두 번 있으면 계획에는 한 번만 넣는다. 날짜가 있는 기록은 같은 날 두 번 썼을 수 있어서 그대로 둔다
-    const once=new Set();for(const r of out)if(['salary','invest','fixed','plus'].includes(r.kind)){const k=r.kind+sq(r.src)+r.amt;if(once.has(k)){r.kind='';r.hard=false;r.flag='똑같은 줄이 있어서 한 번만 넣어요.'}else once.add(k)}
+    const once=new Set();for(const r of out)if(PLAN.includes(r.kind)){const k=r.kind+sq(r.src)+r.amt;if(once.has(k)){r.kind='';r.hard=false;r.flag='똑같은 줄이 있어서 한 번만 넣어요.'}else once.add(k)}
     // 점심값 계산을 쓰고 있으면 메모의 점심값은 같은 돈이라 넣지 않는다. 금액이 다르면 확인받는다
     if(plan.lunchPrice&&plan.lunchDays){
       const n=Math.max(0,plan.lunchPrice*plan.lunchDays-plan.lunchPoint),l=out.filter(r=>r.kind==='fixed'&&/점심/.test(r.name)),same=l.some(r=>r.amt===n);
       l.forEach((r,i)=>{r.kind='';r.flag=`점심값 계산 ${app?app.won(n):n}원이 이미 있어서 넣지 않아요.`;r.hard=!same&&i===l.length-1});
     }
-    settle(out,aim,plan,calc);match(out,plan,entries);
+    split(out,plan);settle(out,aim,plan,calc);match(out,plan,entries);
     return{rows:out,targets:[...new Set(aim)]};
   }
 
@@ -214,7 +221,7 @@ const HanpunMemo=(()=>{
     for(const k of['fixed','plus']){
       const left=out.filter(r=>r.kind===k);
       while(left.length){
-        const r=left.shift(),same=left.filter(q=>sq(q.name)===sq(r.name)||k==='plus'&&q.amt===r.amt&&(sq(q.name).includes(sq(r.name))||sq(r.name).includes(sq(q.name))));
+        const r=left.shift(),same=left.filter(q=>nk(q.name)===nk(r.name)||k==='plus'&&q.amt===r.amt&&(sq(q.name).includes(sq(r.name))||sq(r.name).includes(sq(q.name))));
         if(!same.length)continue;same.forEach(q=>left.splice(left.indexOf(q),1));const list=[r,...same];
         sets.push({list,def:k==='plus'?[...list].sort((a,b)=>b.name.length-a.name.length)[0]:list[list.length-1]});
       }
@@ -234,34 +241,46 @@ const HanpunMemo=(()=>{
       });
     });
   }
+  // 적금과 투자를 한 칸에 적던 때의 계획(old)에 메모를 다시 넣으면 적금이 두 번 빠질 수 있다. 투자 칸의 돈이 그 적금이면 옮기고, 모르겠으면 묻는다
+  function split(out,plan){
+    const l=out.filter(r=>r.kind==='safe'&&!plan.fixed.some(x=>nk(x.name)===nk(r.name)));if(!plan.old||!plan.invest||!l.length||out.some(r=>r.kind==='invest'))return;
+    const n=sum(l),won=n=>app?app.won(n):n;
+    if(plan.invest===n){l.forEach(r=>r.was=n);l[0].flag=[l[0].flag,'전에 투자와 한 칸에 적은 돈이라 여기로 옮겨요.'].filter(Boolean).join(' ')}
+    else{l[0].flag=[l[0].flag,`지금 투자 ${won(plan.invest)}원에 들어 있는 돈이면 투자에서 그만큼 빼 주세요.`].filter(Boolean).join(' ');l[0].hard=true}
+  }
   // ---- 이미 있는 것과 겹치는지 ----
   function match(out,plan,entries){
     const won=n=>app?app.won(n):n,pool=entries.slice(),add=(r,f,hard=true)=>{r.flag=[r.flag,f].filter(Boolean).join(' ');r.hard=r.hard||hard},drop=(r,f,hard=false)=>{r.kind='';r.flag=f;r.hard=hard};
     for(const r of out)if(r.kind==='in'||r.kind==='out'){const i=pool.findIndex(e=>e.date===r.date&&e.amt===r.amt&&!!e.income===(r.kind==='in')&&sq(e.name)===sq(r.name));if(i>=0){pool.splice(i,1);drop(r,'이미 있는 기록이에요.');r.dup=true}}
     for(const r of out)if(r.kind==='in'||r.kind==='out'){const i=pool.findIndex(e=>e.date===r.date&&e.amt===r.amt&&!!e.income===(r.kind==='in'));if(i>=0)add(r,`같은 금액이 이미 있어요(${pool.splice(i,1)[0].name||'이름 없음'}).`)}
-    for(const [k,what] of[['salary','한 달 수입'],['invest','저축·투자']]){
+    for(const [k,what] of[['salary','한 달 수입'],['invest','투자']]){
       const l=out.filter(r=>r.kind===k),n=sum(l);if(!n)continue;
       if(plan[k]===n)l.forEach(r=>{drop(r,'이미 같은 금액이에요.');r.dup=true});else if(plan[k])add(l[0],`지금 ${what} ${won(plan[k])}원을 ${won(n)}원으로 바꿔요.`);
     }
-    for(const k of['fixed','plus']){
+    for(const k of['safe','fixed','plus']){
       const have=plan[k].slice();
-      for(const r of out)if(r.kind===k){const i=have.findIndex(x=>sq(x.name)===sq(r.name));if(i<0)continue;const [x]=have.splice(i,1);if(x.amt===r.amt){drop(r,'이미 있는 항목이에요.');r.dup=true}else add(r,`지금 ${won(x.amt)}원을 바꿔요.`)}
+      for(const r of out)if(r.kind===k){const i=have.findIndex(x=>nk(x.name)===nk(r.name));if(i<0){if(k==='safe'&&plan.fixed.some(x=>nk(x.name)===nk(r.name)))add(r,'매달 나가는 돈에서 여기로 옮겨요.',false);continue}const [x]=have.splice(i,1);if(x.amt===r.amt){drop(r,'이미 있는 항목이에요.');r.dup=true}else add(r,`지금 ${won(x.amt)}원을 바꿔요.`)}
     }
     // 매달 나가는 돈에 있는 것을 날짜로도 적었으면 두 번 빠지지 않게 한다
-    const fixed=[...plan.fixed,...out.filter(r=>r.kind==='fixed')];
-    for(const r of out)if(r.kind==='out'&&r.name.length>1&&fixed.some(x=>x.amt===r.amt&&x.name&&(sq(x.name).includes(sq(r.name))||sq(r.name).includes(sq(x.name)))))drop(r,'매달 나가는 돈에도 있어서 뺐어요.',true);
+    for(const [k,what] of[['fixed','매달 나가는 돈'],['safe','적금·청약']]){
+      const l=[...plan[k],...out.filter(r=>r.kind===k)];
+      for(const r of out)if(r.kind==='out'&&r.name.length>1&&l.some(x=>x.amt===r.amt&&x.name&&(sq(x.name).includes(sq(r.name))||sq(r.name).includes(sq(x.name)))))drop(r,what+'에도 있어서 뺐어요.',true);
+    }
   }
   // 지금 계획에 고른 줄을 합친다. 원래 계획은 건드리지 않는다
   function merge(plan,list){
-    const p=JSON.parse(JSON.stringify(plan)),of=k=>list.filter(r=>r.kind===k);
+    const p=JSON.parse(JSON.stringify(plan)),of=k=>list.filter(r=>r.kind===k),w=of('safe').find(r=>r.was);
+    if(w)p.invest=Math.max(0,p.invest-w.was);
     for(const k of['salary','invest'])if(of(k).length)p[k]=sum(of(k));
-    for(const k of['fixed','plus']){const old=p[k].slice();for(const r of of(k)){const i=old.findIndex(x=>sq(x.name)===sq(r.name));if(i>=0)old.splice(i,1)[0].amt=r.amt;else p[k].push({name:r.name.slice(0,40),amt:r.amt})}}
+    // 적금·청약과 매달 나가는 돈에 같은 이름이 있으면 옮긴 것이다. 두 번 빠지지 않게 한쪽만 남긴다
+    for(const [k,o] of[['safe','fixed'],['fixed','safe']])for(const r of of(k)){const i=p[o].findIndex(x=>nk(x.name)===nk(r.name));if(r.name&&i>=0&&!of(o).some(x=>nk(x.name)===nk(r.name)))p[o].splice(i,1)}
+    for(const k of['safe','fixed','plus']){const old=p[k].slice();for(const r of of(k)){const i=old.findIndex(x=>nk(x.name)===nk(r.name));if(i>=0)old.splice(i,1)[0].amt=r.amt;else p[k].push({name:r.name.slice(0,40),amt:r.amt})}}
     return p;
   }
 
   // ---- 화면 ----
-  const KIND=[['out','쓴 돈'],['in','들어온 돈'],['salary','한 달 수입'],['invest','저축·투자'],['fixed','매달 나가는 돈'],['plus','돌려받는 돈'],['','넣지 않기']],nameOf=k=>KIND.find(x=>x[0]===k)[1];
-  const isPlan=r=>['salary','invest','fixed','plus'].includes(r.kind),isLog=r=>r.kind==='in'||r.kind==='out';
+  const KIND=[['out','쓴 돈'],['in','들어온 돈'],['salary','한 달 수입'],['safe','적금·청약'],['invest','투자'],['fixed','매달 나가는 돈'],['plus','돌려받는 돈'],['','넣지 않기']],nameOf=k=>KIND.find(x=>x[0]===k)[1];
+  const isPlan=r=>PLAN.includes(r.kind),isLog=r=>r.kind==='in'||r.kind==='out';
   function total(){
     const pl=rows.filter(isPlan),lg=rows.filter(isLog),n=pl.length+lg.length,S=$('mmSum');
     $('mmP').textContent=[pl.length?`${+app.month().slice(5)}월 계획 ${pl.length}개`:'',lg.length?`기록 ${lg.length}건`:''].filter(Boolean).join(', ')||'새로 넣을 것이 없어요.';
@@ -285,7 +304,7 @@ const HanpunMemo=(()=>{
       const log=isLog(r);q('b').textContent=r.name||r.src;
       q('small').textContent=r.kind?log?`${r.date&&r.date.slice(0,4)!==String(new Date().getFullYear())?r.date.slice(0,4)+'년 ':''}${+r.date.slice(5,7)}월 ${+r.date.slice(8)}일`+(r.guess?' (날짜 없음)':'')+(r.kind==='in'?' 들어온 돈':''):nameOf(r.kind):'넣지 않아요';
       q('summary .num').textContent=r.amt?(!r.kind?'':['in','plus','salary'].includes(r.kind)?'+':'−')+app.won(r.amt)+'원':'';
-      D.parentElement.hidden=!log;D.parentElement.parentElement.hidden=!log&&r.kind!=='fixed'&&r.kind!=='plus';d.classList.toggle('off',!r.kind);d.classList.toggle('ask',r.hard);
+      D.parentElement.hidden=!log;D.parentElement.parentElement.hidden=!log&&!['safe','fixed','plus'].includes(r.kind);d.classList.toggle('off',!r.kind);d.classList.toggle('ask',r.hard);
       const f=q('.flag');f.textContent=r.flag;f.hidden=!r.flag;f.classList.toggle('soft',!r.hard);
     };
     K.value=r.kind;A.value=r.amt?app.won(r.amt):'';NM.value=r.name;D.value=r.date;paint();
@@ -320,5 +339,5 @@ const HanpunMemo=(()=>{
     busy=false;
   }
   function init(a){app=a;$('mmGo').onclick=save;$('mmNo').onclick=()=>$('memo').close()}
-  return{init,open,read,merge,num};
+  return{init,open,read,merge,num,safe};
 })();
