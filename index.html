@@ -22,9 +22,9 @@
 <link rel="icon" href="./icons/cat-192.png">
 <link rel="apple-touch-icon" href="./icons/cat-180.png">
 <link rel="preload" as="image" href="./icons/hanpun.webp">
-<link rel="stylesheet" href="./style.css?v=20">
-<script src="./theme.js?v=20"></script>
-<script src="./hi.js?v=20"></script>
+<link rel="stylesheet" href="./style.css?v=21">
+<script src="./theme.js?v=21"></script>
+<script src="./hi.js?v=21"></script>
 </head>
 <body data-tab="home">
 <div id="hi" role="status" aria-label="한푼을 여는 중이에요"><b>한푼</b><div class="road"><i></i><span></span></div><p>누르면 바로 시작해요.</p></div>
@@ -41,7 +41,8 @@
 </nav>
 <main id="view">
 <header class="top"><h1>한푼</h1><p id="mini"></p>
-  <div class="nav"><button id="prev" type="button" aria-label="이전 달">‹</button><b id="mon"></b><button id="next" type="button" aria-label="다음 달">›</button></div></header>
+  <button id="now" type="button" disabled>오늘<span>로 돌아가기</span></button>
+  <div class="nav"><button id="prev" type="button" aria-label="이전 달">‹</button><button id="calT" type="button" aria-haspopup="dialog" title="달력 열기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><b id="mon"></b></button><button id="next" type="button" aria-label="다음 달">›</button><button id="calB" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>달력</button></div></header>
 <section id="home" aria-label="남은 돈">
   <p id="owner" hidden></p>
   <p id="bal" class="num" aria-live="polite">…</p>
@@ -112,6 +113,14 @@
   </div>
 </section>
 </main>
+
+<dialog id="cal" aria-label="달력">
+  <div class="cd"><input id="calD" type="date" min="2000-01-01" max="2099-12-31" aria-label="날짜 적기"><button class="go" id="calN" type="button">오늘</button><button class="x" id="calX" type="button" aria-label="달력 닫기">×</button></div>
+  <div class="nav"><button id="calP" type="button">‹</button><button id="calM" type="button"></button><button id="calF" type="button">›</button></div>
+  <div id="calG"></div>
+  <p id="calS" role="status"></p>
+  <div class="acts"><button id="calW" type="button">기록하기</button><button id="calL" type="button">내역 보기</button></div>
+</dialog>
 
 <dialog id="set" aria-labelledby="setT">
   <div class="hd"><h2 id="setT" tabindex="-1">설정</h2><button class="x" id="setX" type="button" aria-label="설정 닫기">×</button></div>
@@ -185,10 +194,10 @@
 </dialog>
 <div id="toast" role="status" popover="manual" hidden><span></span><button hidden>되돌리기</button></div>
 <noscript><p class="band">이 가계부는 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
-<script src="./store.js?v=20"></script>
-<script src="./shot.js?v=20"></script>
-<script src="./memo.js?v=20"></script>
-<script src="./cat.js?v=20"></script>
-<script src="./app.js?v=20"></script>
+<script src="./store.js?v=21"></script>
+<script src="./shot.js?v=21"></script>
+<script src="./memo.js?v=21"></script>
+<script src="./cat.js?v=21"></script>
+<script src="./app.js?v=21"></script>
 </body>
 </html>

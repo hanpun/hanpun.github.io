@@ -55,7 +55,7 @@ function led(to,force={}){
 // ---- 화면 ----
 function render(){
   const L=led(month),{bal}=L,list=of(month),t=today();
-  $('mon').innerHTML=+month.slice(0,4)+'년 '+ +month.slice(5)+'월'+(day1>1?`<small>${md(begin(month))} ~ ${md(until(month))}</small>`:'');
+  $('mon').innerHTML=+month.slice(0,4)+'년 '+ +month.slice(5)+'월'+(day1>1?`<small>${md(begin(month))} ~ ${md(until(month))}</small>`:'');$('now').disabled=month===mOf(t);
   if(!ready()){
     $('bal').textContent='…';$('bal').className='num';$('say').textContent='불러오는 중이에요.';
     $('sum').innerHTML=$('list').innerHTML=$('chart').innerHTML='';$('fix').hidden=$('toFix').hidden=$('toPlan').hidden=$('moved').hidden=true;$('mini').textContent=$('last').textContent='';
@@ -75,7 +75,7 @@ function render(){
   $('moved').hidden=!L.moved;
   $('moved').textContent=L.moved?`이 달은 투자할 돈에서 ${won(L.moved)}원을 옮겨 지난달에 모자란 돈을 메워요. 실제 투자는 ${won(planOf(month).invest-L.moved)}원이에요.`:'';
   $('mini').innerHTML=`<span>남은 돈</span><b class="num${bal<0?' neg':''}">${won(bal)}원</b>`;$('toPlan').hidden=!(!ps.length&&!dirty);
-  drawList(list);drawPlan();drawFix(bal,list);draw();place();
+  drawList(list);drawPlan();drawFix(bal,list);draw();drawCal();place();
 }
 function drawFix(bal,list){
   const on=bal<0&&carry&&!!live.plans&&Object.keys(plans).sort()[0]<=month;
@@ -99,7 +99,7 @@ function drawList(list){
   $('last').innerHTML=l.slice(0,4).map(e=>`<div class="row${e.id===editing?' on':''}"><button class="ed" type="button" data-ed="${esc(e.id)}"><span>${esc(e.name||'내용 없음')}<small>${md(e.date)}</small></span><span class="num">${e.income?'+':'−'}${won(e.amt)}원</span></button></div>`).join('')||'<p class="none">아직 기록이 없어요.</p>';
   $('list').innerHTML=Object.entries(g).map(([d,a])=>{
     const s=a.reduce((n,e)=>n+(e.income?e.amt:-e.amt),0);
-    return `<div class="day"><span>${md(d)} ${'일월화수목금토'[new Date(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8)).getDay()]}요일</span><span class="num">${won(s)}원</span></div>`+
+    return `<div class="day" data-d="${d}"><span>${md(d)} ${'일월화수목금토'[new Date(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8)).getDay()]}요일</span><span class="num">${won(s)}원</span></div>`+
       a.map(e=>`<div class="row${e.id===editing?' on':''}"><button class="ed" data-ed="${esc(e.id)}"><span>${esc(e.name||'내용 없음')}</span><span class="num">${e.income?'+':'−'}${won(e.amt)}원</span></button><button class="x" data-del="${esc(e.id)}" aria-label="${esc(e.name)} 삭제">×</button></div>`).join('')
   }).join('')||'<p class="none">이 달에는 아직 기록이 없어요.</p>';
   if($('delAll'))$('delAll').hidden=!list.length;
@@ -191,8 +191,68 @@ function savePlan(){
 const defDate=()=>month===mOf(today())?today():begin(month);
 function resetForm(){editing=nid=null;dateTouched=false;$('amt').value=$('nm').value='';$('kOut').checked=true;$('dt').value=defDate();formMode()}
 function formMode(){$('ft').textContent=editing?'기록 고치기':'기록하기';$('save').textContent=editing?'고친 내용 저장':'추가';$('cancel').hidden=!editing}
-function go(m){if(dirty)savePlan();month=m;if(!editing&&!dateTouched)$('dt').value=defDate();render()}
+function go(m){if(dirty)savePlan();month=m;if(pick&&mOf(pick)!==m)pick=null;if(!editing&&!dateTouched)$('dt').value=defDate();render()}
 $('prev').onclick=()=>go(shift(month,-1));$('next').onclick=()=>go(shift(month,1));
+// ---- 달력: 지금 보는 달을 그대로 펼친다. 날짜를 누르거나 적으면 그 날이 든 달로 간다 ----
+let pick=null,year=0,lent=false; // 고른 날, 열두 달을 보일 때의 해(0이면 날짜를 보인다), 달력에서 고른 날짜가 기록하는 칸에 가 있는지
+const dow=d=>new Date(no(d)*864e5).getUTCDay();
+function drawCal(){
+  if(!$('cal').open)return;
+  const t=today(),cur=mOf(t),G=$('calG'),sum={};for(const e of entries)sum[e.date]=(sum[e.date]||0)+(e.income?e.amt:-e.amt);
+  $('calM').innerHTML=`<b>${year||$('mon').firstChild.data}${year?'년':''}</b>${year?'':$('mon').querySelector('small')?.outerHTML||''}`;$('calM').setAttribute('aria-label',year?'날짜 보기':'다른 달 고르기');G.className=year?'year':'';
+  $('calP').setAttribute('aria-label',year?'이전 해':'이전 달');$('calF').setAttribute('aria-label',year?'다음 해':'다음 달');
+  if(year)G.innerHTML=Array.from({length:12},(_,i)=>{const m=year+'-'+p2(i+1);return `<button type="button" data-m="${m}" class="${m===cur?'now':m>cur?'next':''}${m===month?' on':''}"><b>${i+1}월</b>${m===cur?'<small>이번 달</small>':''}</button>`}).join('');
+  else{
+    const a=begin(month),z=until(month),s=plus(a,-dow(a));
+    G.innerHTML=[...'일월화수목금토'].map(w=>`<span>${w}</span>`).join('')+Array.from({length:42},(_,i)=>{
+      // 그날 쓴 돈. 칸을 넘으면 자르지 않고 글자를 줄인다
+      const d=plus(s,i),n=sum[d],x=n===undefined?'':(n>0?'+':'')+won(Math.abs(n)),r=[...x].reduce((w,c)=>w+(c===','?.3:.62),0);
+      return `<button type="button" data-d="${d}" class="${d<a||d>z?'out ':''}${d===t?'now':d>t?'next':''}${d===pick?' on':''}" aria-label="${md(d)}${d===t?' 오늘':''}${x?', '+won(n)+'원':''}">${!i||d.endsWith('-01')?`<b class="s">${+d.slice(5,7)}/`:'<b>'}${+d.slice(8)}</b>${x?`<small style="font-size:min(var(--s),calc((100cqw - 18px)/7/${r.toFixed(2)}))">${x}</small>`:''}</button>`}).join('');
+  }
+  const n=sum[pick];$('calS').innerHTML=pick?`<span>${md(pick)} ${'일월화수목금토'[dow(pick)]}요일</span><span class="num">${n===undefined?'기록 없음':won(n)+'원'}</span>`:'날짜를 누르면 그날 쓴 돈이 보여요.';
+  $('calW').disabled=!pick;$('calL').disabled=n===undefined;
+  if(document.activeElement!==$('calD'))$('calD').value=pick||''; // 적는 중에 바꾸면 적던 숫자가 끊긴다
+  seatCal();
+}
+function hop(m,d=null){if(m<'1999-12'||m>'2099-12')return;pick=d;year=0;go(m)}
+// 기록하는 칸에 아무것도 안 적었으면 날짜도 처음으로 돌려놓는다. 옛날 날짜가 남아 오늘 쓴 돈이 거기에 적히지 않게
+function letGo(){lent=false;if(!editing&&!$('amt').value&&!$('nm').value){dateTouched=false;$('dt').value=defDate()}}
+function toNow(){letGo();hop(mOf(today()),today())}
+// 넓은 화면의 홈과 내역에서는 기록하는 칸 자리에 놓여서 남은 돈과 내역을 같이 본다. 다른 때는 떠 있는 창이다
+const docked=()=>$('cal').parentElement===$('side');
+function seatCal(){
+  const c=$('cal');if(!c.open||docked())return;const W=document.documentElement.clientWidth,g=document.querySelector('.top .nav').getBoundingClientRect(),x=wide.matches?$('calB').getBoundingClientRect().left:(W-c.offsetWidth)/2;
+  c.style.left=Math.max(12,Math.min(x,W-c.offsetWidth-12))+'px';c.style.top=Math.max(12,Math.min(g.bottom+8,innerHeight-c.offsetHeight-12))+'px';
+}
+function calState(){const on=$('cal').open;$('side').classList.toggle('cal',on&&docked());for(const i of['calT','calB'])$(i).setAttribute('aria-expanded',on);draw()}
+function shut(){if($('cal').open){$('cal').close();calState()}}
+$('cal').onclose=calState;$('cal').onkeydown=ev=>{if(ev.key==='Escape'&&docked())shut()};
+$('calT').onclick=$('calB').onclick=()=>{
+  const c=$('cal'),on=c.open&&c.offsetWidth>0;if(!ready())return;shut();if(on)return;
+  const dock=wide.matches&&(tab==='home'||tab==='list');if(dock)$('side').prepend(c);else document.body.append(c);
+  year=0;pick=month===mOf(today())?today():null;if(dock)c.show();else c.showModal();calState();$('calM').focus({preventScroll:true});drawCal();
+};
+addEventListener('resize',seatCal);
+$('now').onclick=$('calN').onclick=toNow;$('calX').onclick=shut;
+$('cal').onclick=ev=>{const r=$('cal').getBoundingClientRect();if(ev.target===$('cal')&&(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom))shut()};
+const turn=n=>{if(!year)return hop(shift(month,n));year=Math.max(2000,Math.min(2099,year+n));drawCal()};
+$('calP').onclick=()=>turn(-1);$('calF').onclick=()=>turn(1);
+$('calM').onclick=()=>{year=year?0:+month.slice(0,4);drawCal()};
+$('calD').oninput=()=>{const d=$('calD').value;if(d>='2000-01-01'&&d<='2099-12-31')hop(mOf(d),d)};
+$('calD').onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();if(docked())$('calM').focus();else shut()}};
+const pickDay=d=>{hop(mOf(d),d);if(docked()&&tab==='list')toDay(d);$('calG').querySelector(`[data-d="${d}"]`)?.focus({preventScroll:true})};
+$('calG').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.d)pickDay(b.dataset.d);else{hop(b.dataset.m);$('calM').focus()}};
+$('calG').onkeydown=ev=>{const n={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[ev.key],d=ev.target.dataset.d;if(n&&d){ev.preventDefault();pickDay(plus(d,n))}};
+$('calW').onclick=()=>{
+  const d=pick;shut();if(editing){resetForm();render()}
+  $('dt').value=d;dateTouched=lent=true;if(!wide.matches||tab==='plan'||tab==='fix')view('write');else $('f').scrollIntoView({block:'nearest'});$('amt').focus({preventScroll:true});
+};
+// 내역에서 그날로 간다
+function toDay(d){
+  const e=$('list').querySelector(`[data-d="${d}"]`);if(!e)return;
+  e.classList.add('hit');scrollTo({top:e.getBoundingClientRect().top+scrollY-(wide.matches?20:document.querySelector('.top').offsetHeight),behavior:'instant'});
+}
+$('calL').onclick=()=>{const d=pick;if(!docked())shut();view('list');toDay(d)};
 function dayCheck(){
   const t=today(),was=mOf(lastDay);if(t===lastDay)return;lastDay=t;
   if(month===was&&!editing&&!dateTouched)go(mOf(t));else render();
@@ -214,7 +274,7 @@ $('list').onclick=$('last').onclick=ev=>{
   const b=ev.target.closest('button');if(!b||!db)return;
   const e=entries.find(e=>e.id===(b.dataset.ed||b.dataset.del));if(!e)return;
   if(b.dataset.del){if(editing===e.id)resetForm();db.doc('entries/'+e.id).delete().then(()=>toast(cut(e.name,'기록을'),()=>put(e).catch(fail)),fail);return}
-  editing=e.id;$('amt').value=won(e.amt);$('nm').value=e.name;$('dt').value=e.date;$(e.income?'kIn':'kOut').checked=true;
+  shut();editing=e.id;$('amt').value=won(e.amt);$('nm').value=e.name;$('dt').value=e.date;$(e.income?'kIn':'kOut').checked=true;
   formMode();render();if(!wide.matches)view('write');else $('f').scrollIntoView({block:'nearest'});$('amt').focus({preventScroll:true});
 };
 if($('delAll'))$('delAll').onclick=async()=>{
@@ -271,7 +331,7 @@ $('ways').addEventListener('change',ev=>{
 // ---- 탭: 홈, 내역, 기록하기, 계획. 메우는 방법(fix)은 홈에서 들어간다 ----
 // 넓은 화면에서는 기록하는 칸이 홈과 내역 옆에 늘 있어서 기록하기 탭이 없다
 function show(t,back){
-  if(dirty)savePlan();if(tab==='write'&&t!=='write'&&editing){resetForm();render()}
+  if(dirty)savePlan();if(tab==='write'&&t!=='write'){if(editing){resetForm();render()}else if(lent)letGo()}
   if(t!==tab)spot[tab]=scrollY;tab=t;document.body.dataset.tab=t;
   for(const b of $('tabs').querySelectorAll('[data-go]')){if(b.dataset.go===(t==='fix'?'home':t))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
   scrollTo({top:back&&spot[t]||0,behavior:'instant'});draw();
@@ -290,7 +350,7 @@ addEventListener('popstate',()=>{let t=history.state?.tab||'home';if(t==='write'
 try{if(history.state?.d)history.replaceState(null,'')}catch{}
 // 계획의 묶음은 폰에서는 접어 두고, 넓은 화면에서는 펼쳐 둔다
 const unfold=()=>{for(const d of document.querySelectorAll('.part'))d.open=wide.matches};unfold();
-wide.addEventListener('change',()=>{unfold();if(tab==='write'&&wide.matches)view('home');else draw()});
+wide.addEventListener('change',()=>{shut();unfold();if(tab==='write'&&wide.matches)view('home');else draw()});
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-go]');if(b)view(b.dataset.go)});
 $('toFix').onclick=()=>view('fix');$('toPlan').onclick=()=>view('plan');
 
@@ -299,7 +359,7 @@ const steps=[
   ['home',()=>$('bal'),'남은 돈','이번 달에 쓸 수 있는 돈이에요. 앞에 −가 붙으면 더 쓴 거예요.'],
   ['write',()=>$('amt'),'기록하기','돈을 쓸 때마다 여기에 금액을 적고 추가를 누르세요.'],
   ['plan',()=>$(innerHeight<560?'bar':wide.matches?'key':'total'),'한 달 계획','수입에서 모으는 돈과 고정비를 빼면 용돈이 정해져요.'],
-  ['home',()=>document.querySelector('.nav'),'달 바꾸기','다른 달을 볼 때 눌러요. 계획을 고치면 보고 있는 달부터 바뀌어요.'],
+  ['home',()=>document.querySelector('.nav'),'달 바꾸기','다른 달을 볼 때 눌러요. 날짜를 누르면 달력이 열려요.'],
   ['home',()=>$($('toFix').hidden?'say':'toFix'),'돈이 모자랄 때','모자란 만큼 다음 달에 메우는 방법을 여기서 골라요.']];
 let at=null;
 function place(){
@@ -319,7 +379,7 @@ function step(i){
   if(i===0||e.top<20||e.bottom+$('tip').offsetHeight+30>innerHeight)scrollTo({top:i?e.top+scrollY-Math.max(20,room/2):0,behavior:'instant'});
   place();
 }
-function tour(){document.activeElement?.blur();$('guide').showModal();step(0)}
+function tour(){shut();document.activeElement?.blur();$('guide').showModal();step(0)}
 function endTour(){
   if($('guide').open)$('guide').close();
   if(at!==null)view('home');at=null;
@@ -424,7 +484,7 @@ $('gear').onclick=()=>openSet();$('toBk').onclick=()=>openSet('bkBox');$('setX')
 
 // ---- 문제 알리기: 누를 때만 구글 폼을 연다 ----
 // BUG에는 폼의 "미리 채워진 링크"를 넣는다. 쓰는 환경 칸에 ENV라고 적어서 만든 링크여야 한다. NAME은 올릴 때마다 리비전 노트와 같게 고친다
-const NAME='v0.10.1',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
+const NAME='v0.11',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
 // 버전과 기기 종류만 담는다. 아이디, 기록, 금액은 넣지 않는다
 function env(){
   const u=navigator.userAgent,has=(r,n)=>r.test(u)&&n;

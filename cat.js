@@ -73,7 +73,7 @@ const HanpunCat=(()=>{
   // 화면에 보이는 곳 중 가장 가까운 자리. 그래프가 더 가까우면 null
   function perch(cx,feet){
     const n=Math.round(big*.8),g=box.parentElement.getBoundingClientRect(),low=bar.offsetWidth<innerWidth?innerHeight:bar.getBoundingClientRect().top,far=(a,b,y)=>Math.hypot(Math.max(a-cx,0,cx-b),y-feet);
-    let l=[...document.querySelectorAll(BOX)].filter(e=>!e.closest('dialog,[popover],#up,#tabs')&&shown(e)).map(e=>({e,r:e.getBoundingClientRect()})).filter(({r})=>r.width>=n&&r.height>20);
+    let l=[...document.querySelectorAll(BOX)].filter(e=>!e.closest('dialog,[popover],#up,#tabs,.top')&&shown(e)).map(e=>({e,r:e.getBoundingClientRect()})).filter(({r})=>r.width>=n&&r.height>20);
     const seen=l.filter(({r})=>r.top>n*.5&&r.top<low);if(seen.length)l=seen;
     l=l.map(s=>({...s,d:far(s.r.left,s.r.right,s.r.top)*(feet>=s.r.top&&feet<=s.r.bottom&&cx>s.r.left&&cx<s.r.right?.1:1)})).sort((a,b)=>a.d-b.d);
     if(!l.length||home&&far(g.left,g.right,g.top+home.top+home.n-2)<=l[0].d)return null;
