@@ -1,10 +1,11 @@
 'use strict';
 // 그래프의 0원 선 위를 걷는 한푼이. 끌어서 버튼이나 칸 위에 앉힐 수 있다. 보여 주기만 하고 계산과 저장에는 손대지 않는다
 const HanpunCat=(()=>{
-  const box=document.getElementById('cat'),floor=box.parentElement,calm=matchMedia('(prefers-reduced-motion:reduce)');
+  const box=document.getElementById('cat'),floor=box.parentElement,base=document.getElementById('view'),bar=document.getElementById('tabs'),calm=matchMedia('(prefers-reduced-motion:reduce)');
   const SAY={joy:'냐옹~',mad:'하악!',nap:'Zzz'},SPEED=.298; // 1초에 제 몸 크기의 0.298배. 발이 미끄러져 보이지 않는 빠르기다
   let on=false,seen=true,S=72,big=72,room=[0,72],x=0,mood='nap',was=null,timer=0;
-  let home=null,hand=null,away=null,skip=false,last=null; // home: 그래프에서 설 자리, hand: 누르고 있는 손, away: 그래프 밖에서 앉은 버튼이나 칸
+  let home=null,hand=null,away=null,skip=false,last=null,tab='home'; // home: 그래프에서 설 자리, hand: 누르고 있는 손, away: 그래프 밖에서 앉은 버튼이나 칸
+  const kept={}; // 탭마다 앉아 있던 자리
   const here=()=>new DOMMatrix(getComputedStyle(box).transform).m41;
   const move=(px,py)=>{box.style.transform=`translateX(${px}px)`+(py===undefined?'':` translateY(${py}px)`)};
   const stand=(px,py)=>{x=px;box.style.transition='none';move(px,py)};
@@ -15,7 +16,7 @@ const HanpunCat=(()=>{
   // 멈춰서 화면을 본다. 잠시 뒤 다시 걷는다. 그래프 밖에서는 앉아 있다가 가끔 다시 본다
   function face(say,ms=3200,now=''){
     clearTimeout(timer);if(!away)stand(clamp(here()));pose(mood+now,say?SAY[mood]:'');
-    if(away){if(mood!=='nap'&&!calm.matches)timer=setTimeout(()=>{pose('sit');timer=setTimeout(()=>face(true),7000)},ms)}else if(canWalk())timer=setTimeout(walk,ms);
+    if(away){if(mood!=='nap'&&!calm.matches)timer=setTimeout(()=>{pose('sit');timer=setTimeout(()=>face(!away?.auto),7000)},ms)}else if(canWalk())timer=setTimeout(walk,ms);
   }
   function walk(){
     if(!canWalk())return;
@@ -27,18 +28,30 @@ const HanpunCat=(()=>{
   }
   // 화면을 그릴 때마다 부른다. busy(높이, 바닥)는 선이나 글자가 지나가서 비켜야 하는 곳들이다
   function show(o){
-    last=o;    if(!o.on){clearTimeout(timer);on=false;box.hidden=true;was=away=home=null;return}
+    last=o;if(!o.on){clearTimeout(timer);on=false;box.hidden=true;was=away=home=null;for(const k in kept)delete kept[k];return}
+    const came=tab!==o.tab;if(came)change(o);
+    big=o.W?o.W<520?72:92:innerWidth<900?72:92;home=null;
+    if(!o.W&&!away)away=seat(o.seat);
     // 설 곳 고르기: 0원 선이 먼저고, 막히면 날짜 바로 위. 좁으면 작아지고, 자리가 없는 달에는 숨는다. 말풍선 자리까지 비어 있어야 한다
     const wide=(tall,at)=>{let from=0,w=[0,0];for(const [a,b] of[...o.busy(tall,at).sort((p,q)=>p[0]-q[0]),[o.W,o.W]]){if(a-from>w[1]-w[0])w=[from,a];from=Math.max(from,b)}return w};
-    big=o.W<520?72:92;home=null;
-    for(const [n,need] of[[big,big*1.7],[big,big],[big*.75,Math.max(big*.75,64)]])for(const f of o.floors){if(home)break;const w=wide(n+24,f);if(w[1]-w[0]>=need)home={n,top:f-n+2,room:w}}
+    if(o.W)for(const [n,need] of[[big,big*1.7],[big,big],[big*.75,Math.max(big*.75,64)]])for(const f of o.floors){if(home)break;const w=wide(n+24,f);if(w[1]-w[0]>=need)home={n,top:f-n+2,room:w}}
     const wrote=was&&was.key===o.key&&was.out!==o.out,turn=!was||was.key!==o.key||was.mood!==o.mood,ms=wrote?6400:3200;
     mood=o.mood;was={key:o.key,out:o.out,mood};
     if(hand?.up)return;
-    if(away&&put()){if(wrote||turn)face(true,ms);return}
-    on=!!home;box.hidden=!on;if(!on){clearTimeout(timer);was=null;return}
+    if(away&&put()){const hid=!on;on=true;box.hidden=false;if(wrote||turn||came||hid)face(wrote||turn,ms);return}
+    on=!!home;box.hidden=!on;if(!on){clearTimeout(timer);if(o.W)was=null;return}
     const moved=home.room.some((v,i)=>Math.abs(v-room[i])>1);size(home.n,home.top);room=home.room;
-    if(wrote||turn||moved)face(wrote||turn,ms);
+    if(wrote||turn||moved||came)face(wrote||turn,ms);
+  }
+  // 탭이 바뀌면 앉아 있던 자리를 적어 두고, 새 탭에서 앉았던 자리로 간다. 그래프가 있는 탭에서는 그래프가 바닥이고, 없으면 화면 전체가 바닥이다
+  function change(o){
+    kept[tab]=away;tab=o.tab;hand=null;away=kept[tab]||null;if(away&&!shown(away.e))away=null;
+    const to=o.W?floor:base;if(box.parentElement!==to){to.append(box);stand(0)}
+  }
+  // 처음 온 탭에서는 정해 둔 칸의 오른쪽 위에 앉아 있는다. 비켜 앉을 자리가 없는 탭에서는 숨는다
+  function seat(id){
+    const e=id&&document.getElementById(id);if(!e||!shown(e))return null;
+    const r=e.getBoundingClientRect(),g=box.parentElement.getBoundingClientRect(),n=Math.round(big*.8);return r.width<n?null:{e,n,auto:true,dx:aside(r,r.right-n-10,n)-r.left,cx:r.right-n/2-g.left,feet:r.top-g.top};
   }
 
   // ---- 받쳐 안아서 옮기기 ----
@@ -59,16 +72,16 @@ const HanpunCat=(()=>{
   }
   // 화면에 보이는 곳 중 가장 가까운 자리. 그래프가 더 가까우면 null
   function perch(cx,feet){
-    const n=Math.round(big*.8),g=floor.getBoundingClientRect(),far=(a,b,y)=>Math.hypot(Math.max(a-cx,0,cx-b),y-feet);
-    let l=[...document.querySelectorAll(BOX)].filter(e=>!e.closest('dialog,[popover],#up')&&shown(e)).map(e=>({e,r:e.getBoundingClientRect()})).filter(({r})=>r.width>=n&&r.height>20);
-    const seen=l.filter(({r})=>r.top>n*.5&&r.top<innerHeight);if(seen.length)l=seen;
+    const n=Math.round(big*.8),g=box.parentElement.getBoundingClientRect(),low=bar.offsetWidth<innerWidth?innerHeight:bar.getBoundingClientRect().top,far=(a,b,y)=>Math.hypot(Math.max(a-cx,0,cx-b),y-feet);
+    let l=[...document.querySelectorAll(BOX)].filter(e=>!e.closest('dialog,[popover],#up,#tabs')&&shown(e)).map(e=>({e,r:e.getBoundingClientRect()})).filter(({r})=>r.width>=n&&r.height>20);
+    const seen=l.filter(({r})=>r.top>n*.5&&r.top<low);if(seen.length)l=seen;
     l=l.map(s=>({...s,d:far(s.r.left,s.r.right,s.r.top)*(feet>=s.r.top&&feet<=s.r.bottom&&cx>s.r.left&&cx<s.r.right?.1:1)})).sort((a,b)=>a.d-b.d);
     if(!l.length||home&&far(g.left,g.right,g.top+home.top+home.n-2)<=l[0].d)return null;
     const {e,r}=l[0];return{e,n,dx:aside(r,within(cx-n/2,r.left,r.right-n),n)-r.left,cx:cx-g.left,feet:feet-g.top};
   }
   // 앉은 칸이 움직이면 따라가고, 칸이 사라지면 가까운 다른 칸으로 간다
   function put(){
-    const g=floor.getBoundingClientRect();if(!shown(away.e))away=perch(away.cx+g.left,away.feet+g.top);
+    const g=box.parentElement.getBoundingClientRect();if(!shown(away.e))away=perch(away.cx+g.left,away.feet+g.top);
     if(!away){room=[-9,-9];return false}
     const r=away.e.getBoundingClientRect();size(away.n,0);stand(r.left-g.left+within(away.dx,0,r.width-S),r.top-g.top-S+2);away.cx=x+S/2;away.feet=r.top-g.top;return true;
   }
@@ -85,7 +98,7 @@ const HanpunCat=(()=>{
     box.style.transition=calm.matches?'none':'transform .09s linear';move(px,py);
   }
   function drop({at:[px,py],cx:hx,cy:hy,touch}){
-    const g=floor.getBoundingClientRect(),cx=px+S/2-g.left,feet=py+S*.9-g.top,aim=[hx-g.left,hy-g.top+S*(touch?-.14:.1)];clearTimeout(timer); // aim: 손이 실제로 있는 곳. 화면 끝에서는 한푼이보다 손이 더 정확하다
+    const g=box.parentElement.getBoundingClientRect(),cx=px+S/2-g.left,feet=py+S*.9-g.top,aim=[hx-g.left,hy-g.top+S*(touch?-.14:.1)];clearTimeout(timer); // aim: 손이 실제로 있는 곳. 화면 끝에서는 한푼이보다 손이 더 정확하다
     box.style.setProperty('--lean','0deg');on=true;
     // 그래프에 내려놓으면 제자리로 내려와서 다시 걷고, 다른 데서는 가까운 버튼이나 칸 위에 앉는다
     const [ax,ay]=aim;away=home&&ax>0&&ax<g.width&&ay>-20&&ay<g.height+20?null:perch(ax+g.left,ay+g.top);

@@ -21,89 +21,97 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/cat-192.png">
 <link rel="apple-touch-icon" href="./icons/cat-180.png">
-<link rel="stylesheet" href="./style.css?v=18">
-<script src="./theme.js?v=18"></script>
-<script src="./hi.js?v=18"></script>
+<link rel="preload" as="image" href="./icons/hanpun.webp">
+<link rel="stylesheet" href="./style.css?v=19">
+<script src="./theme.js?v=19"></script>
+<script src="./hi.js?v=19"></script>
 </head>
-<body>
+<body data-tab="home">
 <div id="hi" role="status" aria-label="한푼을 여는 중이에요"><b>한푼</b><div class="road"><i></i><span></span></div><p>누르면 바로 시작해요.</p></div>
 <p id="note" role="status" hidden></p>
 <p id="up" role="status" hidden><span>새 버전이 나왔어요.</span><button type="button">새로 고침</button></p>
-<header class="band"><div class="in hero">
-  <section aria-label="남은 돈">
-    <div class="top"><h1>한푼</h1>
-      <div class="nav"><button id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button id="next" aria-label="다음 달">›</button></div>
-      <button id="gear" type="button" aria-label="설정"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 7.1 19.7l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-1.17-2.8H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.3 7.1l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 2.8-1.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0 1.17 2.8H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
-    <p id="owner" hidden></p>
-    <p id="bal" class="num" aria-live="polite">…</p>
-    <p id="say">불러오는 중이에요.</p><button class="link" id="toFix" type="button" hidden>메우는 방법 보기</button>
-    <div class="floor"><svg id="chart" role="img" aria-label="이번 달 잔액 흐름"></svg><div id="cat" aria-hidden="true" hidden><i></i></div></div>
-    <dl id="sum"></dl>
-  </section>
-  <form id="f" autocomplete="off">
-    <h2 id="ft">기록하기</h2>
-    <button id="shPick" type="button">스크린샷 불러오기</button><input type="file" id="shFile" accept="image/*" multiple aria-label="스크린샷 고르기" hidden>
-    <p class="res" id="shTip">토스나 은행 달력 한 장이면 한 달을 비교해요.</p>
-    <div class="seg"><label><input type="radio" name="k" id="kOut" checked><span>쓴 돈</span></label><label><input type="radio" name="k" id="kIn"><span>들어온 돈</span></label></div>
-    <label for="amt">금액 (원)</label><textarea rows="1" id="amt" class="ln money" placeholder="0" enterkeyhint="next"></textarea>
-    <div class="two"><div><label for="nm">내용</label><textarea rows="1" id="nm" maxlength="60" placeholder="예: 커피" class="ln" enterkeyhint="done"></textarea></div>
-    <div><label for="dt">날짜</label><input id="dt" type="date"></div></div>
-    <div class="acts"><button class="go" id="save">추가</button><button type="button" id="cancel" hidden>취소</button></div>
-  </form>
-</div></header>
-
-<section class="band" id="fix" aria-labelledby="fixT" hidden><div class="in">
+<nav id="tabs" aria-label="화면 고르기">
+  <p class="logo"><img src="./icons/cat-192.png" width="40" height="40" alt=""><b>한푼</b></p>
+  <button type="button" data-go="home" aria-current="page"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.2 12 4l8 7.2V19a1.5 1.5 0 0 1-1.5 1.5H15V15H9v5.5H5.5A1.5 1.5 0 0 1 4 19z"/></svg><span>홈</span></button>
+  <button type="button" data-go="list"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 6H20M8.5 12H20M8.5 18H20M4 6h.01M4 12h.01M4 18h.01"/></svg><span>내역</span></button>
+  <button type="button" data-go="write"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>기록하기</span></button>
+  <button type="button" data-go="plan"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15.5 3.9a8.5 8.5 0 0 1 4.6 4.6h-4.6z"/></svg><span>계획</span></button>
+  <button type="button" id="gear"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 7.1 19.7l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-1.17-2.8H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.3 7.1l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 2.8-1.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0 1.17 2.8H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>설정</span></button>
+  <footer id="mine"><p>기록은 이 기기에만 저장돼요. <button class="link" id="toBk" type="button">백업하기</button></p></footer>
+</nav>
+<main id="view">
+<header class="top"><h1>한푼</h1><p id="mini"></p>
+  <div class="nav"><button id="prev" type="button" aria-label="이전 달">‹</button><b id="mon"></b><button id="next" type="button" aria-label="다음 달">›</button></div></header>
+<section id="home" aria-label="남은 돈">
+  <p id="owner" hidden></p>
+  <p id="bal" class="num" aria-live="polite">…</p>
+  <p id="say">불러오는 중이에요.</p><button class="link" id="toFix" type="button" hidden>메우는 방법 보기</button><button class="link" id="toPlan" type="button" hidden>계획 적으러 가기</button>
+  <div class="floor"><svg id="chart" role="img" aria-label="이번 달 잔액 흐름"></svg><div id="cat" aria-hidden="true" hidden><i></i></div></div>
+  <dl id="sum"></dl>
+</section>
+<div id="side">
+<form id="f" autocomplete="off">
+  <h2 id="ft">기록하기</h2>
+  <button id="shPick" type="button">스크린샷 불러오기</button><input type="file" id="shFile" accept="image/*" multiple aria-label="스크린샷 고르기" hidden>
+  <p class="res" id="shTip">토스나 은행 달력 한 장이면 한 달을 비교해요.</p>
+  <div class="seg"><label><input type="radio" name="k" id="kOut" checked><span>쓴 돈</span></label><label><input type="radio" name="k" id="kIn"><span>들어온 돈</span></label></div>
+  <label for="amt">금액 (원)</label><textarea rows="1" id="amt" class="ln money" placeholder="0" enterkeyhint="next"></textarea>
+  <div class="two"><div><label for="nm">내용</label><textarea rows="1" id="nm" maxlength="60" placeholder="예: 커피" class="ln" enterkeyhint="done"></textarea></div>
+  <div><label for="dt">날짜</label><input id="dt" type="date"></div></div>
+  <div class="acts"><button class="go" id="save">추가</button><button type="button" id="cancel" hidden>취소</button></div>
+</form>
+<section id="recent"><div class="hd"><h2>최근 기록</h2><button class="link" type="button" data-go="list">모두 보기</button></div><div id="last"></div></section>
+<details id="imp"><summary>메모에서 한꺼번에 가져오기</summary>
+  <p>메모장에 적은 대로 붙여넣으세요. 넣기 전에 먼저 보여 드려요.</p>
+  <textarea id="paste" aria-label="붙여넣을 메모"></textarea>
+  <div class="acts"><button class="go" id="take" disabled>가져오기</button><button id="copy">이 달 기록 복사</button></div>
+</details>
+</div>
+<section id="fix" aria-labelledby="fixT" hidden>
   <h2 id="fixT"></h2><p id="fixS"></p>
   <fieldset class="ways" id="ways" aria-labelledby="fixT">
     <label><input type="radio" name="way" id="wCarry" value="carry"><div></div></label>
     <label><input type="radio" name="way" id="wSpread" value="spread"><div></div></label>
     <label><input type="radio" name="way" id="wInvest" value="invest"><div></div></label>
   </fieldset>
-</div></section>
-
-<main class="band" style="background:var(--band)"><div class="in low">
-  <section>
-    <div class="hd"><h2>기록</h2><button class="link" id="delAll" type="button" hidden>모두 삭제</button></div>
-    <div id="list"></div>
-    <details id="imp"><summary>메모에서 한꺼번에 가져오기</summary>
-      <p>메모장에 적은 대로 붙여넣으세요. 넣기 전에 먼저 보여 드려요.</p>
-      <textarea id="paste" aria-label="붙여넣을 메모"></textarea>
-      <div class="acts"><button class="go" id="take" disabled>가져오기</button><button id="copy">이 달 기록 복사</button></div>
-    </details>
-  </section>
-  <section id="plan">
+  <button class="link" type="button" data-go="home">홈으로 돌아가기</button>
+</section>
+<section id="recs">
+  <div class="hd"><h2>내역</h2><button class="link" id="delAll" type="button" hidden>모두 삭제</button></div>
+  <div id="list"></div>
+</section>
+<section id="plan">
+  <div id="total">
     <h2>한 달 계획</h2>
     <div class="bar" id="bar" aria-hidden="true"></div>
     <div class="key" id="key"></div>
     <p id="moved" hidden></p>
     <label class="chk"><input type="checkbox" id="carry"><span>남거나 모자란 돈을 다음 달로 넘기기</span></label>
-    <h3>수입</h3>
-    <div class="pl"><span>한 달 수입</span><textarea rows="1" id="salary" class="ln money" placeholder="0" aria-label="한 달 수입" enterkeyhint="next"></textarea></div>
-    <h3>적금·청약</h3>
-    <p class="tell">매달 꼭 모으는 돈이에요.</p>
-    <div id="safe"></div><button class="link" id="toSafe" type="button" hidden></button><button data-add="safe">항목 추가</button>
-    <h3>투자</h3>
-    <p class="tell">그달 사정에 맞게 바꿔도 되는 돈이에요.</p>
-    <div class="pl"><span>투자금</span><textarea rows="1" id="invest" class="ln money" placeholder="0" aria-label="투자금" enterkeyhint="next"></textarea></div>
+    <p class="res" id="from"></p>
+  </div>
+  <div id="parts">
+    <div class="pl one"><span>한 달 수입</span><textarea rows="1" id="salary" class="ln money" placeholder="0" aria-label="한 달 수입" enterkeyhint="next"></textarea></div>
+    <details class="part" id="pSafe"><summary><i style="--c:var(--soft)"></i><span>적금·청약</span><em hidden>확인</em><b class="num"></b></summary>
+      <p class="tell">매달 꼭 모으는 돈이에요.</p>
+      <div id="safe"></div><button class="link" id="toSafe" type="button" hidden></button><button data-add="safe">항목 추가</button></details>
+    <div class="pl one"><span><i style="--c:var(--dusk)"></i>투자</span><textarea rows="1" id="invest" class="ln money" placeholder="0" aria-label="투자금" enterkeyhint="next"></textarea></div>
     <p class="tell" id="mixed" role="status" hidden>적금이 섞여 있으면 위에 나눠 적어 주세요.</p>
-    <h3>매달 나가는 돈</h3>
-    <div id="fixed"></div><p class="tell" id="twice" role="status" hidden>점심값이 아래 계산에도 있어서 두 번 빠져요. 하나만 남겨 주세요.</p><button data-add="fixed">항목 추가</button>
-    <h3>돌려받는 돈</h3>
-    <p class="tell">매달 받는 페이백이에요. 용돈에 더해져요.</p>
-    <div id="plus"></div><button data-add="plus">항목 추가</button>
-    <details id="lunch"><summary>점심값 계산 (한 끼 × 일수)</summary>
-    <div class="lunch">
-      <div><label class="lab" for="lp">한 끼</label><textarea rows="1" id="lp" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
-      <div><label class="lab" for="ld">일수</label><textarea rows="1" id="ld" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
-      <div><label class="lab" for="lpt">식비 지원</label><textarea rows="1" id="lpt" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
-    </div>
-    <p class="res" id="lres"></p>
-    </details>
-    <p class="res" id="from" style="margin-top:20px;white-space:pre-line"></p>
-  </section>
-</div></main>
-
-<footer class="band" id="mine"><div class="in"><p>한푼은 광고도 구독도 없는 무료 가계부예요.<br>기록은 이 기기에만 저장돼요. <button class="link" id="toBk" type="button" style="margin-block:-10px">백업하기</button></p></div></footer>
+    <details class="part" id="pFixed"><summary><i style="--c:var(--ink)"></i><span>매달 나가는 돈</span><em hidden>확인</em><b class="num"></b></summary>
+      <div id="fixed"></div><p class="tell" id="twice" role="status" hidden>점심값이 아래 계산에도 있어서 두 번 빠져요. 하나만 남겨 주세요.</p><button data-add="fixed">항목 추가</button>
+      <details id="lunch"><summary>점심값 계산 (한 끼 × 일수)</summary>
+      <div class="lunch">
+        <div><label class="lab" for="lp">한 끼</label><textarea rows="1" id="lp" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
+        <div><label class="lab" for="ld">일수</label><textarea rows="1" id="ld" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
+        <div><label class="lab" for="lpt">식비 지원</label><textarea rows="1" id="lpt" class="ln money" placeholder="0" enterkeyhint="next"></textarea></div>
+      </div>
+      <p class="res" id="lres"></p>
+      </details></details>
+    <details class="part" id="pPlus"><summary><i></i><span>돌려받는 돈</span><b class="num"></b></summary>
+      <p class="tell">매달 받는 페이백이에요. 용돈에 더해져요.</p>
+      <div id="plus"></div><button data-add="plus">항목 추가</button></details>
+  </div>
+</section>
+</main>
 
 <dialog id="set" aria-labelledby="setT">
   <div class="hd"><h2 id="setT" tabindex="-1">설정</h2><button class="x" id="setX" type="button" aria-label="설정 닫기">×</button></div>
@@ -122,7 +130,7 @@
     <input type="file" id="rf" accept=".json,application/json" aria-label="백업 파일 고르기" hidden><p id="bkAt"></p></section>
   <section id="instBox" hidden><h3>앱처럼 쓰기</h3><p>설치하면 캡처한 사진을 공유로 바로 보낼 수 있어요.</p><div class="acts"><button id="inst" type="button">앱처럼 설치</button></div></section>
   <section id="bugBox"><h3>이상한 점이 있나요?</h3><p>기록과 금액은 보내지 않아요.</p><div class="acts"><button id="bug" type="button">문제 알리기</button></div></section>
-  <section class="more"><button class="link" id="help" type="button">사용법 다시 보기</button><button class="link" id="wipe" type="button">모든 기록 지우기</button></section>
+  <section class="more"><button class="link" id="help" type="button">사용법 다시 보기</button><button class="link" id="wipe" type="button">모든 기록 지우기</button><p>한푼은 광고도 구독도 없는 무료 가계부예요.</p></section>
 </dialog>
 
 <dialog id="who" aria-labelledby="wT">
@@ -177,10 +185,10 @@
 </dialog>
 <div id="toast" role="status" popover="manual" hidden><span></span><button hidden>되돌리기</button></div>
 <noscript><p class="band">이 가계부는 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
-<script src="./store.js?v=18"></script>
-<script src="./shot.js?v=18"></script>
-<script src="./memo.js?v=18"></script>
-<script src="./cat.js?v=18"></script>
-<script src="./app.js?v=18"></script>
+<script src="./store.js?v=19"></script>
+<script src="./shot.js?v=19"></script>
+<script src="./memo.js?v=19"></script>
+<script src="./cat.js?v=19"></script>
+<script src="./app.js?v=19"></script>
 </body>
 </html>

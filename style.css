@@ -2,7 +2,6 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;color-scheme:var(--sch);background:var(--bg);color:var(--ink);font:16px/1.55 var(--f);overflow-x:clip;word-break:keep-all}
 .band{padding:clamp(20px,3vw,44px) max(5vw,16px)}
-.in{max-width:1240px;margin:auto;display:grid;gap:28px clamp(28px,5vw,72px)}
 h1{font-size:16px;font-weight:500;margin:0;color:var(--soft)}
 h2{font-size:22px;font-weight:500;margin:0 0 14px;line-height:1.2}
 h3{font-size:15px;font-weight:500;margin:26px 0 8px;color:var(--soft)}
@@ -29,7 +28,7 @@ input.money,.ln.money{text-align:right;font-family:var(--f);font-variant-numeric
 #bal small{font-size:.36em;letter-spacing:0;margin-left:.12em}
 #bal.neg{color:var(--rose)}
 #say{color:var(--soft);margin-top:6px;white-space:pre-line}
-#chart{display:block;width:100%;height:clamp(180px,26vw,280px);margin-top:14px;overflow:visible}
+#chart{display:block;width:100%;overflow:visible}
 #chart text{font:13px var(--f);fill:var(--soft)}
 #sum{display:flex;flex-wrap:wrap;gap:10px 32px;margin:16px 0 0}
 #sum div{display:grid}#sum dt{font-size:14px;color:var(--soft)}#sum dd{margin:0;font-size:20px}
@@ -47,7 +46,7 @@ form label,.lab{display:block;font-size:14px;color:var(--soft);margin:14px 0 5px
 .row{display:flex;align-items:center}
 .row .ed{flex:1;display:flex;justify-content:space-between;gap:14px;align-items:center;background:none;padding:8px 0;text-align:left;min-height:48px;border-radius:4px}
 .row .ed:hover{color:var(--rose)}
-.row .ed span:first-child{overflow-wrap:anywhere;word-break:normal}
+.row .ed span:first-child{overflow-wrap:anywhere;word-break:normal}.row .ed .num{flex:none}
 .row.on .ed{color:var(--rose)}
 .none{color:var(--soft);padding:18px 0}
 details{margin-top:26px;border-top:1px solid var(--line)}
@@ -66,14 +65,13 @@ details p{color:var(--soft);font-size:14px;margin-bottom:10px}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;cursor:pointer}
 .chk input{width:22px;height:22px;accent-color:var(--rose);flex:none}
 #note{background:var(--btn);color:var(--onBtn);padding:10px max(5vw,16px)}
-#toast{position:fixed;inset:auto 0 max(20px,env(safe-area-inset-bottom)) 0;margin:0 auto;border:0;width:max-content;max-width:calc(100vw - 32px);background:var(--pop);color:var(--popInk);border-radius:14px;box-shadow:0 6px 24px #0008;padding:6px 8px 6px 18px;display:flex;align-items:center;gap:6px;min-height:52px;overflow:visible;z-index:9}
+#toast{position:fixed;inset:auto 0 calc(var(--foot) + 14px) 0;margin:0 auto;border:0;width:max-content;max-width:calc(100vw - 32px);background:var(--pop);color:var(--popInk);border-radius:14px;box-shadow:0 6px 24px #0008;padding:6px 8px 6px 18px;display:flex;align-items:center;gap:6px;min-height:52px;overflow:visible;z-index:9}
 #toast span{padding:6px 10px 6px 0;line-height:1.4;overflow-wrap:anywhere;text-wrap:balance}
 #toast button{background:none;color:var(--popUi);font-weight:700;padding:0 10px;white-space:nowrap;flex:none}
 @media(prefers-reduced-motion:no-preference){#toast{animation:rise .18s ease-out}@keyframes rise{from{opacity:0;transform:translateY(10px)}}}
 .link{background:none;padding:0 4px;min-height:44px;color:var(--rose);text-decoration:underline;text-underline-offset:4px}
 .link:hover{background:none;color:var(--ink)}
-#fix{background:var(--dusk);color:var(--onDusk)}
-#fix .in{gap:0}
+#fix{background:var(--dusk);color:var(--onDusk);border-radius:16px;padding:20px 16px 10px}#fix .link{color:inherit;margin-top:8px}
 #fix h2{margin-bottom:6px}
 .ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin:18px 0 0;padding:0;border:0}
 .ways label{position:relative;display:block;margin:0;color:inherit;cursor:pointer}
@@ -99,7 +97,6 @@ details p{color:var(--soft);font-size:14px;margin-bottom:10px}
 #tip button:hover{text-decoration:underline}
 @media(max-width:480px){.nav b{min-width:6.4em}}
 [hidden]{display:none!important}
-@media(min-width:860px){.hero{grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr)}.low{grid-template-columns:1fr 1fr}}
 
 /* ---- 공개용에서 더한 것 ---- */
 #shPick{width:100%;background:var(--dusk);color:var(--onDusk);font-weight:700}#shPick:hover{background:var(--duskH)}
@@ -122,8 +119,6 @@ select{font:inherit;color:inherit;width:100%;height:46px;background:var(--field)
 #wList div{display:flex;align-items:center;gap:4px}#wList button+button{flex:none;padding:0 12px;background:none;color:var(--rose);white-space:nowrap}#wList button+button:hover{text-decoration:underline}
 #wLost{margin-top:8px}
 #who #wS{font-size:13px;margin-top:12px}
-#mine{border-top:1px solid var(--line)}
-#mine .in{grid-template-columns:minmax(0,1fr)}
 #mine p{color:var(--soft)}
 button.file{position:relative;overflow:hidden}
 .hint{background:var(--field);border-radius:8px;padding:12px 14px;font-size:15px;margin:0 0 16px}
@@ -159,11 +154,72 @@ button.file{position:relative;overflow:hidden}
 @media(prefers-reduced-motion:reduce){.tree summary::before{transition:none}}
 #mmActs{position:sticky;bottom:-24px;background:var(--band);margin:14px -20px -24px;padding:12px 20px 20px;border-top:1px solid var(--line)}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}.hd h2{margin:0}
-#up{background:var(--btn);color:var(--onBtn);padding:6px max(5vw,16px);display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}#up button{background:none;border:1px solid;font-weight:700;white-space:nowrap;flex:none}
+#up{background:var(--btn);color:var(--onBtn);padding:6px max(5vw,16px);display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:7}#up button{background:none;border:1px solid;font-weight:700;white-space:nowrap;flex:none}
+
+/* ---- 탭: 폰은 아래, 넓은 화면은 옆 ---- */
+:root{--foot:calc(65px + env(safe-area-inset-bottom))}
+body{padding-bottom:var(--foot)}
+#view{position:relative;padding:0 max(5vw,16px) 20px;max-width:680px;margin:auto}
+#home,#side,#recent,#fix,#recs,#plan,#tabs .logo,#mine{display:none}
+[data-tab=home] #home{display:flex}[data-tab=write] #side,[data-tab=fix] #fix,[data-tab=list] #recs,[data-tab=plan] #plan{display:block}
+#tabs{position:fixed;inset:auto 0 0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:var(--band);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+#tabs>button{display:grid;justify-items:center;align-content:center;gap:1px;min-height:52px;padding:0;background:none;color:var(--soft);font-size:12px;line-height:1.4;border-radius:12px;-webkit-tap-highlight-color:transparent}
+#tabs>button:hover{color:var(--ink)}#tabs>[aria-current]{color:var(--ink);font-weight:700}#tabs>[aria-current] svg{stroke-width:2.2}
+#tabs [data-go=write] svg{width:36px;height:28px;padding:3px;border-radius:14px;background:var(--btn);color:var(--onBtn);stroke-width:2.4}
+.top{position:sticky;top:0;z-index:5;flex-wrap:wrap;gap:4px 12px;min-height:68px;padding:12px 0;background:var(--bg)}.top .nav{margin-left:auto}
+#mini{display:none;line-height:1.25}#mini span{display:block;font-size:13px;color:var(--soft)}#mini b{font-weight:500;font-size:17px}#mini .neg{color:var(--rose)}
+body:not([data-tab=home]) :is(#mini){display:block}body:not([data-tab=home]) h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#home{flex-direction:column;align-items:flex-start;min-height:calc(100vh - 154px);min-height:calc(100svh - 89px - var(--foot))}
+#owner{margin-top:0!important}#home .link{margin:0 -4px}
+.floor{position:relative;display:flex;width:100%;flex:1 0 180px;max-height:380px;margin-top:14px}
+#f h2,#total h2{min-height:44px;margin-bottom:12px;display:flex;align-items:flex-end}
+#imp{margin-top:22px}
+#recs .hd{min-height:44px}
+#recent small{display:block;color:var(--soft);font-size:13px;line-height:1.3}
+#fix h2{line-height:1.35}#fixS{white-space:pre-line;font-size:15px}
+/* 한 달 계획: 묶음마다 합계가 보이고, 누르면 펼쳐서 고친다 */
+#total .chk{margin-top:8px}#from{margin:0 0 16px;white-space:pre-line}
+.part,.part+.part{margin:0;border-top:1px solid var(--line)}.part[open]{padding-bottom:16px}
+.part>summary,.pl.one{display:flex;align-items:center;gap:10px;min-height:58px;padding:0;margin:0}.pl.one{border-top:1px solid var(--line)}
+.part>summary{list-style:none}.part>summary::-webkit-details-marker{display:none}
+.part>summary>span,.pl.one>span{flex:1;padding:0}.part>summary b{font-weight:500}.part em{font-style:normal;font-size:13px;font-weight:700;background:var(--btn);color:var(--onBtn);border-radius:10px;padding:1px 9px}
+.part>summary::after{content:'';flex:none;width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);margin:0 5px 0 4px}.part[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.pl.one .ln{width:9.5em;flex:none}
+#parts i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c)}#parts i:not([style]){display:none}.pl.one i{margin-right:10px}
+.part #lunch{margin-top:14px}.part #lunch[open]{padding-bottom:0}
+#parts{border-bottom:1px solid var(--line)}
+@media(max-width:899.9px){#fixT{white-space:pre-line}.ways p{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.ways .num{font-size:20px;flex:none}.ways div{padding:12px 14px;gap:0}.key div:not(:last-child){display:none}.key span:first-child{--c:var(--btn)}.bar{height:52px}#set .more p{width:100%;margin-top:8px}}
+@media(min-width:900px){
+html{scrollbar-gutter:stable}:root{--foot:0px;--side:96px}
+body{padding-left:var(--side)}
+#tabs{inset:0 auto 0 0;width:var(--side);display:flex;flex-direction:column;gap:6px;padding:20px 10px;border:0;border-right:1px solid var(--line);overflow:auto}
+#tabs .logo{display:grid;justify-items:center;gap:4px;margin:0 0 14px;font-size:17px}#tabs .logo img{border-radius:11px}
+#tabs>button{min-height:62px;font-size:13px;gap:3px;flex:none}#tabs>button:hover{background:var(--field)}#tabs>[aria-current]{background:var(--field)}
+#tabs [data-go=write]{display:none}
+#view{max-width:1320px;min-height:100vh;padding:20px clamp(20px,2.6vw,44px) 28px;display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);grid-template-rows:auto auto 1fr;gap:18px;align-items:start}
+.top{position:static;grid-column:1/-1;padding:0;min-height:48px;background:none}.top .nav{order:-1;margin:0}h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#mini{margin-left:auto;text-align:right}#mon{font-size:18px}
+#home,#f,#recent,#recs,#imp,#total,#parts{background:var(--band);border-radius:18px;padding:24px 26px}
+[data-tab=home] #home{grid-column:1;grid-row:2/4;align-self:stretch;min-height:0}
+[data-tab=home] #side,[data-tab=list] #side{display:grid;gap:18px;grid-column:2;grid-row:2/4}[data-tab=home] #side{align-self:stretch;grid-template-rows:auto 1fr}[data-tab=home] #imp{display:none}[data-tab=list] #side{position:sticky;top:20px}
+[data-tab=list] #recs{grid-column:1;grid-row:2/4;align-self:stretch}#imp{margin:0;border:0;padding-block:10px}
+[data-tab=fix] #fix{grid-column:1/-1;padding:26px}
+.floor{max-height:none;flex-basis:180px}#f .two{grid-template-columns:minmax(0,1fr) 146px}
+#bal{font-size:clamp(56px,7vw,104px)}
+#f h2,#total h2{align-items:center;min-height:32px}
+[data-tab=plan] #plan{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
+#parts{border:0;padding-block:8px}#parts>:first-child{border-top:0}#from{margin-bottom:0}
+}
+@media(min-width:900px) and (min-height:825px){[data-tab=home] #recent{display:block}}
+/* 창 높이에 맞춰 최근 기록을 2, 3, 4줄 보인다 */
+@media(max-height:884.9px){#last .row:nth-child(n+3){display:none}}@media(max-height:944.9px){#last .row:nth-child(n+4){display:none}}
+@media(min-width:900px) and (max-width:1100px){#view{grid-template-columns:minmax(0,1fr) 330px}#f{padding-inline:20px}#shTip{font-size:13px}}
+@media(min-width:1240px){:root{--side:212px}
+#tabs{padding:24px 14px}#tabs .logo{display:flex;align-items:center;gap:12px;padding:0 8px;margin-bottom:22px;font-size:21px}
+#tabs>button{display:flex;align-items:center;justify-content:flex-start;gap:14px;min-height:50px;padding:0 14px;font-size:16px}
+#mine{display:block;margin-top:auto;padding:0 8px;font-size:13px}#mine .link{display:block;padding:0;font-size:14px}}
 
 /* ---- 설정 ---- */
-#gear{background:none;width:44px;padding:0;display:grid;place-items:center;color:var(--soft);margin-right:-10px}#gear:hover{color:var(--ink)}
-.top{flex-wrap:nowrap}.top .nav{margin-left:auto}
 #set{border:0;margin:0 0 0 auto;width:min(400px,100%);max-width:none;height:100%;height:100dvh;max-height:none;background:var(--bg);color:var(--ink);padding:max(12px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}
 #set::backdrop{background:#0007}
 #set .hd{margin:0 -10px 0 0}#setT{outline:0;font-size:24px}#set .hd .x{font-size:28px}
@@ -181,7 +237,7 @@ button.file{position:relative;overflow:hidden}
 .sw [aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}.sw [aria-pressed=true]::after{content:'✓';font-weight:700;font-size:18px;line-height:1}
 @media(prefers-reduced-motion:no-preference){#set[open]{animation:side .2s ease-out}@keyframes side{from{transform:translateX(40px);opacity:0}}}
 /* 그래프 위를 걷는 한푼이. 그림 한 장에 24칸(6x4): 걷기 12, 쳐다보기 2, 눈 감기, 웃음 3, 화남 3, 하악 2, 잠. 순서는 도구/pack.py가 만든다 */
-.floor{position:relative}#set .chk{margin-top:0}
+#set .chk{margin-top:0}
 #cat{position:absolute;left:0;z-index:4;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #cat i{display:block;height:100%;background:url(./icons/hanpun.webp) 0 0/600% 400% no-repeat;transform-origin:50% 100%}
 #cat.joy i{background-position:80% 66.667%}#cat.mad i{background-position:20% 100%}#cat.nap i{background-position:100% 100%}#cat.left i{transform:scaleX(-1)}
@@ -223,3 +279,4 @@ button.file{position:relative;overflow:hidden}
 @keyframes grin{0%{background-position:20% 66.667%}8%{background-position:40% 66.667%}14%,42%,70%,100%{background-position:80% 66.667%}28%,56%{background-position:100% 66.667%}}
 @keyframes yay{0%,100%{transform:translateX(134px)}18%{transform:translateX(134px) scale(1.06,.93)}50%{transform:translateX(134px) translateY(-14px) scale(.97,1.04)}82%{transform:translateX(134px) scale(1.04,.96)}}
 @keyframes tada{from{opacity:0;transform:scale(.7)}60%{opacity:1;transform:scale(1.08)}}@keyframes away{to{opacity:0;transform:translateY(-16px)}}@keyframes come{from{opacity:0;transform:translateY(22px)}}@keyframes dim{from{opacity:0}}}
+@media(min-width:900px){#hi>*{zoom:1.4}}
