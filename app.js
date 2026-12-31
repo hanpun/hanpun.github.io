@@ -484,7 +484,7 @@ $('gear').onclick=()=>openSet();$('toBk').onclick=()=>openSet('bkBox');$('setX')
 
 // ---- 문제 알리기: 누를 때만 구글 폼을 연다 ----
 // BUG에는 폼의 "미리 채워진 링크"를 넣는다. 쓰는 환경 칸에 ENV라고 적어서 만든 링크여야 한다. NAME은 올릴 때마다 리비전 노트와 같게 고친다
-const NAME='v0.11',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
+const NAME='v0.11.1',BUG='https://docs.google.com/forms/d/e/1FAIpQLSfzKUwLeZS-MhfJoivAiN6Arp-2MzxxxlVChyjLJeRmuPF4rg/viewform?usp=pp_url&entry.1667144060=ENV';
 // 버전과 기기 종류만 담는다. 아이디, 기록, 금액은 넣지 않는다
 function env(){
   const u=navigator.userAgent,has=(r,n)=>r.test(u)&&n;
@@ -646,15 +646,22 @@ let newer=0,looked=0;
 const kept=k=>{try{const v=sessionStorage.getItem(k);sessionStorage.removeItem(k);return v}catch{return null}},keep=(k,v)=>{try{sessionStorage.setItem(k,v);return true}catch{return false}};
 function renew(){if($('paste').value.trim())keep('hanpun:memo',$('paste').value);if(dirty)savePlan();chain.then(()=>slot!==null&&!locked?jump(slot):location.reload())}
 function offer(){
-  if(!newer)return;let done='';try{done=sessionStorage.getItem('hanpun:up')}catch{}
+  if(!newer)return;if(document.documentElement.classList.contains('hi'))return void setTimeout(offer,400); // 첫 화면이 끝난 다음에
+  let done='';try{done=sessionStorage.getItem('hanpun:up')}catch{}
   const typing=parcel||editing||dirty||sending||['amt','nm','paste'].some(i=>$(i).value.trim())||$('who').open&&$('wIn').value.trim()||[...document.querySelectorAll('dialog[open]')].some(d=>d.id!=='who');
   if(!typing&&done!==String(newer)&&keep('hanpun:up',newer))return renew();
   if($('up'))$('up').hidden=false;
 }
-async function look(){
-  if(!VER||newer||Date.now()-looked<60000)return offer();looked=Date.now();
-  try{const v=+(/CACHE='hanpun-(\d+)'/.exec(await(await fetch('./sw.js',{cache:'no-store'})).text())||[])[1];if(v>VER){await fetch('./',{cache:'reload'});newer=v;offer()}}catch{}
+async function look(now){
+  if(!VER||newer||!now&&Date.now()-looked<60000)return offer();looked=Date.now();
+  try{
+    const v=+(/CACHE='hanpun-(\d+)'/.exec(await(await fetch('./sw.js',{cache:'no-store'})).text())||[])[1],w=navigator.serviceWorker;if(!(v>VER))return;
+    // 보관한 화면으로 여는 곳에서는 새 버전 한 벌을 다 받은 다음에 바꾼다. 다 받으면 controllerchange가 여기를 다시 부른다
+    if(w?.controller){const r=await w.getRegistration();await r.update();if(r.installing||r.waiting)return}else await fetch('./',{cache:'reload'});
+    newer=v;offer();
+  }catch{}
 }
+if(navigator.serviceWorker){let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)look(true);had=true})}
 if($('up'))$('up').querySelector('button').onclick=renew;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)look()});setInterval(()=>{if(!document.hidden)look()},6e5);look();
 {const t=kept('hanpun:memo');if(t){$('paste').value=t;$('imp').open=true;view(wide.matches?'list':'write')}}
